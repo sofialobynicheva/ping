@@ -151,22 +151,21 @@ const go = (to) => { ['now', 'agents', 'reply', 'diff', 'fresh', 'history'].forE
 const vv = window.visualViewport;
 function fit() {
   if (!vv) return;
-  const log = $('log'), end = log.scrollHeight - log.scrollTop - log.clientHeight < 120, css = document.documentElement.style;
-  const keys = screen.height - vv.height > 200, upright = innerHeight > innerWidth;
-  // An iPhone can report a Home Screen app as shorter than the screen it covers, which left a strip under the chat.
-  const full = installed && upright && !keys ? Math.max(screen.height, vv.height) : 0;
-  css.setProperty('--tall', (full || vv.height) + 'px'); css.setProperty('--top', (full ? 0 : vv.offsetTop) + 'px');
-  css.setProperty('--gap', (full ? Math.max(0, full - innerHeight) : 0) + 'px');
+  const css = document.documentElement.style, keys = screen.height - vv.height > 200;
+  // Pinned to the edges the phone gives the app. Only the keyboard, which covers part of that, needs measuring.
+  if (keys) { css.setProperty('--tall', vv.height + 'px'); css.setProperty('--top', vv.offsetTop + 'px'); } else { css.removeProperty('--tall'); css.setProperty('--top', '0px'); }
   document.body.classList.toggle('keys', document.activeElement === $('rtext') && keys);
-  if (end) log.scrollTop = log.scrollHeight;
 }
 // Messages scroll behind the message box, so the last one needs room to clear it.
-new ResizeObserver(() => {
-  const log = $('log'), end = log.scrollHeight - log.scrollTop - log.clientHeight < 120;
+// Where you were is noted as you scroll, because by the time a resize is reported the chat has already moved.
+let low = true;
+$('log').addEventListener('scroll', () => { const l = $('log'); low = l.scrollHeight - l.scrollTop - l.clientHeight < 120; }, { passive: true });
+const sized = new ResizeObserver(() => {
   document.documentElement.style.setProperty('--box', $('box').offsetHeight + 'px');
-  if (end) log.scrollTop = log.scrollHeight;
-}).observe($('box'));
-if (vv) { addEventListener('resize', fit); vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit(); }
+  if (low) $('log').scrollTop = $('log').scrollHeight;
+});
+sized.observe($('box')); sized.observe($('log'));
+if (vv) { addEventListener('resize', fit); ['focus', 'blur'].forEach((k) => $('rtext').addEventListener(k, fit)); vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit(); }
 tabs.forEach((b) => b.addEventListener('click', () => go($(b.dataset.to).hidden ? b.dataset.to : 'now')));
 go('now');
 // ---- talking to the Mac, over Tailscale
@@ -178,6 +177,8 @@ async function ask(path, body, ms = 7000) {
     return await r.json();
   } finally { clearTimeout(timer); }
 }
+// What this phone says about its screen, for fixing layouts that only go wrong on the real thing.
+const shape = () => { const b = (id) => Math.round($(id).getBoundingClientRect().bottom), p = getComputedStyle(document.body); return [screen.height, innerHeight, Math.round(vv ? vv.height : 0), Math.round(vv ? vv.offsetTop : 0), document.documentElement.clientHeight, Math.round(document.body.getBoundingClientRect().bottom), b('write'), b('box'), parseInt(p.paddingTop), document.body.classList.contains('keys') ? 1 : 0].join('.'); };
 let asking = false;
 // Tapping a notification lands in that agent's chat, ready to answer.
 let opened = 0;
@@ -275,7 +276,7 @@ older.addEventListener('click', async () => {
   t.paging = true; older.textContent = 'Loading...';
   let label = 'Show earlier';
   try {
-    const first = t.items[0].i, d = await ask(`/log?id=${t.id}&n=80&before=${first}`, null, 20000);
+    const first = t.items[0].i, d = await ask(`/log?v=${shape()}&id=${t.id}&n=80&before=${first}`, null, 20000);
     if (!Array.isArray(d.log)) throw new Error(d.error);
     if (t === target && t.items[0].i === first) {
       const page = $('log'), tall = page.scrollHeight, top = page.scrollTop;
@@ -290,7 +291,7 @@ async function readLog() {
   if (!t || t.loading || $('reply').hidden || document.hidden) return;
   t.loading = true;
   try {
-    const d = await ask(`/log?id=${t.id}&n=80`, null, 12000);
+    const d = await ask(`/log?v=${shape()}&id=${t.id}&n=80`, null, 12000);
     if (t !== target) return;
     if (!Array.isArray(d.log)) { $('rstate').textContent = d.error || 'That did not work.'; return; }
     drawMenu(t, d); if (d.n) $('rname').textContent = d.n;
