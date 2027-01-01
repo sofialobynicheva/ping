@@ -1,6 +1,6 @@
 importScripts('store.js');
-const CACHE = 'ping-v5';
-const SHELL = ['./', 'store.js', 'config.js', 'app.js', 'widget.js', 'style.css', 'press-start.woff2', 'space-mono.woff2', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+const CACHE = 'ping-v6';
+const SHELL = ['./', 'store.js', 'config.js', 'app.js', 'widget.js', 'style.css', 'michroma.woff2', 'space-mono.woff2', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys()

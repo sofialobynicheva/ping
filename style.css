@@ -1,4 +1,4 @@
-@font-face { font-family: 'Press Start 2P'; src: url(press-start.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Michroma'; src: url(michroma.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: 'Space Mono'; src: url(space-mono.woff2) format('woff2'); font-display: swap; }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
@@ -10,10 +10,10 @@ body {
   background: radial-gradient(330px 300px at 82% 100%, rgba(220,38,38,.27), transparent 72%) fixed, radial-gradient(230px 200px at 14% 100%, rgba(249,115,22,.13), transparent 72%) fixed, #080809;
 }
 body::after { content: ''; position: fixed; inset: auto 0 0; height: 2px; background: linear-gradient(90deg, #dc2626, #f97316 38%, #212125); }
-b, h1, h2, h3 { font-family: 'Press Start 2P', monospace; font-weight: 400; text-transform: uppercase; }
+b, h1, h2, h3 { font-family: 'Michroma', 'Space Mono', sans-serif; font-weight: 400; text-transform: uppercase; }
 nav { display: flex; align-items: center; gap: 10px; min-height: 44px; position: sticky; top: env(safe-area-inset-top); z-index: 2; background: #080809; }
 nav::before { content: ""; position: absolute; inset: calc(-8px - env(safe-area-inset-top)) -20px 0; background: #080809; z-index: -1; }
-nav b { flex: 1; font-size: 11px; }
+nav b { flex: 1; font-size: 13px; letter-spacing: .08em; }
 .sq { width: 8px; height: 8px; background: linear-gradient(90deg, #dc2626, #f97316); }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-transform: uppercase; letter-spacing: .12em; font-size: 12px; min-height: 44px; -webkit-tap-highlight-color: transparent; }
 button:focus-visible { outline: 2px solid #f97316; outline-offset: 2px; }
@@ -33,7 +33,7 @@ button:focus-visible { outline: 2px solid #f97316; outline-offset: 2px; }
 #count { margin-left: auto; }
 .btn:disabled { opacity: .5; }
 #reply header { border-bottom: 1px solid #f97316; padding-bottom: 12px; }
-#reply h2 { border: 0; font-size: 14px; padding: 18px 0 6px; overflow-wrap: anywhere; }
+#reply h2 { border: 0; font-size: 16px; padding: 18px 0 6px; overflow-wrap: anywhere; }
 #rstate { font-size: 12px; }
 #older { align-self: center; margin-top: 16px; }
 #log { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 6px 0 16px; }
@@ -67,11 +67,11 @@ body.keys #reply h2 { padding-top: 6px; }
 #rnote:not(:empty) { padding-bottom: 8px; }
 .a { cursor: pointer; }
 .a button { color: inherit; padding: 0; min-height: 0; text-align: left; text-transform: none; letter-spacing: 0; font-size: 14px; }
-textarea { width: 100%; height: 70px; margin-top: 8px; background: #101012; color: #f4f4f5; border: 1px solid #35353b; border-radius: 0; font: 16px monospace; }
+textarea { width: 100%; height: 70px; margin-top: 8px; background: #101012; color: #f4f4f5; border: 1px solid #35353b; border-radius: 0; font: 16px 'Space Mono', monospace; }
 main { flex: 1; display: flex; flex-direction: column; width: 100%; max-width: 480px; margin: 0 auto; }
 canvas { flex: 1 1 200px; min-height: 180px; width: 100%; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 #now { height: 0; }
-h1 { font-size: clamp(20px, 7.7vw, 36px); line-height: 1.25; margin-bottom: 14px; }
+h1 { font-size: clamp(20px, 8.4vw, 40px); line-height: 1.15; margin-bottom: 14px; }
 h1 span { display: block; white-space: nowrap; }
 p { color: #b0b0b8; overflow-wrap: anywhere; }
 #project { color: #f4f4f5; }
@@ -81,11 +81,11 @@ ol { padding-left: 22px; margin-top: 8px; color: #b0b0b8; }
 .btn { min-height: 50px; padding: 0 20px; border: 1px solid #8a3a3a; }
 .btn:active { background: linear-gradient(90deg, #dc2626, #f97316); color: #080809; }
 #count { color: #9a9aa4; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
-h2 { font-size: 18px; line-height: 1.4; padding: 20px 0 16px; border-bottom: 1px solid #f97316; }
+h2 { font-size: 20px; letter-spacing: .03em; line-height: 1.4; padding: 20px 0 16px; border-bottom: 1px solid #f97316; }
 article { display: flex; gap: 16px; align-items: center; padding: 18px 0; border-bottom: 1px solid #212125; }
 article svg { flex: none; width: 48px; height: 30px; }
 article div { flex: 1; min-width: 0; }
-h3 { font-size: 12px; line-height: 1.5; margin: 6px 0; overflow-wrap: anywhere; }
+h3 { font-size: 13px; line-height: 1.5; margin: 6px 0; overflow-wrap: anywhere; }
 small { font-size: 12px; color: #9a9aa4; display: flex; justify-content: space-between; gap: 8px; }
 small i { font-style: normal; color: #fca5a5; }
 #note { min-height: 48px; margin-top: 12px; }

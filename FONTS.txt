@@ -1,3 +1,3 @@
-Press Start 2P (c) The Press Start 2P Project Authors (cody@zone38.net)
+Michroma (c) 2011 The Michroma Project Authors (https://github.com/googlefonts/Michroma-font)
 Space Mono (c) The Space Mono Project Authors
 Both fonts are licensed under the SIL Open Font License 1.1: https://openfontlicense.org
