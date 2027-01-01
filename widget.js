@@ -51,6 +51,8 @@ function build(d) {
   const at = new Date(d.at), time = d.at ? at.getHours() % 12 + ':' + String(at.getMinutes()).padStart(2, '0') : '';
   const foot = d.live ? time : time ? 'Mac offline, ' + time : 'Turn on Tailscale';
   const n = wait.length || busy.length, label = wait.length ? (n === 1 ? 'needs you' : 'need you') : busy.length ? 'working' : 'all quiet';
+  // Tapping opens the Home Screen app. webapp:// is unofficial; if it fails, put "shortcut" in the widget's Parameter to run a shortcut named claudik instead.
+  w.url = /shortcut/i.test(args.widgetParameter || '') ? 'shortcuts://run-shortcut?name=claudik' : 'webapp://sofialobynicheva.com/';
   w.refreshAfterDate = new Date(Date.now() + 5 * 60000);
   if (lock) {
     if (family === 'accessoryInline') { w.addText((n ? n + ' ' : '') + label); return w; }
