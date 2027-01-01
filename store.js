@@ -37,21 +37,20 @@ const Store = (() => {
   const setAgents = (at, list) => kv('readwrite', (s) => s.put({ at, list }, 'agents'));
   const cleanAgents = (l) => (Array.isArray(l) ? l : []).slice(0, 40).map((a) => ({
     project: String(a.p || '').slice(0, 40), name: String(a.n || '').slice(0, 60), doing: String(a.d || '').slice(0, 90),
-    id: String(a.id || '').slice(0, 36), canReply: !!a.r, status: ['busy', 'wait', 'shell'].includes(a.s) ? a.s : 'idle'
+    agent: a.g === 'antigravity' ? a.g : 'claude', id: String(a.id || '').slice(0, 36), canReply: !!a.r, status: ['busy', 'wait', 'shell'].includes(a.s) ? a.s : 'idle'
   }));
   // Where the Mac can be reached: only ever an address on a private Tailscale network.
   const link = () => kv('readonly', (s) => s.get('link'));
   const setLink = (l) => (l && /^https:\/\/[a-z0-9.-]+\.ts\.net$/.test(l.url) && typeof l.token === 'string' ? kv('readwrite', (s) => s.put({ url: l.url, token: l.token }, 'link')) : null);
-  // The agent whose notification was just tapped. Read once.
+  // The agent whose notification was just tapped. Kept for a minute, in case iOS reloads the app while opening it.
   const setOpen = (session) => (session ? kv('readwrite', (s) => s.put({ session, at: Date.now() }, 'open')) : null);
-  async function takeOpen() {
+  async function tapped() {
     const o = await kv('readonly', (s) => s.get('open'));
-    if (o) await kv('readwrite', (s) => s.delete('open'));
-    return o && Date.now() - o.at < 60000 ? o.session : '';
+    return o && Date.now() - o.at < 60000 ? o : { session: '', at: 0 };
   }
   // Clears pings that were already dealt with on the Mac, going by the live list.
   const settle = (at, agents) => change((s, list) => list.forEach((p) => {
-    if (p.seen || p.agent !== 'claude' || p.session.length !== 36 || at < p.at + 8000) return;
+    if (p.seen || p.session.length !== 36 || at < p.at + 8000) return;
     const a = agents.find((x) => p.session.startsWith(x.id)), stuck = p.kind === 'permission' || p.kind === 'question';
     if (p.kind !== 'done' && (!a || (stuck ? a.status !== 'wait' : a.status === 'busy'))) s.put({ ...p, seen: true });
   }));
@@ -70,5 +69,5 @@ const Store = (() => {
     agent: NAME[d.agent] ? d.agent : 'claude', kind: VERB[d.kind] ? d.kind : 'question',
     project: String(d.project || '').slice(0, 110), text: String(d.text || '').slice(0, 300)
   });
-  return { all, add, agents, setAgents, cleanAgents, link, setLink, setOpen, takeOpen, settle, seeSession, see, clear, badge, clean, VERB, NAME };
+  return { all, add, agents, setAgents, cleanAgents, link, setLink, setOpen, tapped, settle, seeSession, see, clear, badge, clean, VERB, NAME };
 })();

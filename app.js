@@ -1,9 +1,12 @@
 const $ = (id) => document.getElementById(id);
 const ART = {
-  claude: { color: '#d97757', rows: ['..############..', '..############..', '..##o######o##..', '..##o######o##..', '################', '################', '..############..', '..############..', '...#.#....#.#...', '...#.#....#.#...'] },
-  antigravity: { color: '#5b8dff', rows: ['......####......', '.....######.....', '....########....', '...##o####o##...', '...##o####o##...', '...##########...', '..#####..#####..', '..####....####..', '.####......####.', '.###........###.'] }
+  claude: { color: '#d97757', rows: ['..############..', '..############..', '..##o######o##..', '..##o######o##..', '################', '################', '..############..', '..############..', '...#.#....#.#...', '...#.#....#.#...'],
+    open: [[4, 2], [4, 3], [11, 2], [11, 3]], happy: [[4, 2], [3, 3], [5, 3], [11, 2], [10, 3], [12, 3]], smile: [[6, 4], [9, 4], [7, 5], [8, 5]], blush: [[3, 5], [12, 5]] },
+  antigravity: { color: '#5b8dff', rows: ['......####......', '.....######.....', '....#o####o#....', '...##o####o##...', '...##########...', '..############..', '..############..', '.#####....#####.', '.####......####.', '.###........###.'],
+    open: [[5, 2], [5, 3], [10, 2], [10, 3]], happy: [[5, 2], [4, 3], [6, 3], [10, 2], [9, 3], [11, 3]], smile: [[6, 4], [9, 4], [7, 5], [8, 5]], blush: [[3, 5], [12, 5]] }
 };
-const MARK = { permission: ['##', '##', '##', '..', '##'], question: ['####', '...#', '.##.', '....', '.##.'], idle: ['#.#.#'], done: ['....#', '...##', '#.##.', '###..', '.#...'], quiet: ['####', '..#.', '.#..', '####'] };
+const MARK = { permission: ['##', '##', '##', '..', '##'], question: ['####', '...#', '.##.', '....', '.##.'], idle: ['#.#.#'], done: ['....#', '...##', '#.##.', '###..', '.#...'], };
+const HEART = ['.#.#.', '#####', '#####', '.###.', '..#..'];
 const installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -14,26 +17,36 @@ function draw(ms) {
   const cv = $('cv'), t = ms / 1000, W = cv.clientWidth, H = cv.clientHeight, D = Math.min(devicePixelRatio || 1, 3);
   if (W && H) {
     if (cv.width !== Math.round(W * D) || cv.height !== Math.round(H * D)) { cv.width = Math.round(W * D); cv.height = Math.round(H * D); }
-    const g = cv.getContext('2d'), still = calm.matches, art = ART[scene.agent], grav = scene.agent === 'antigravity', quiet = scene.mark === 'quiet';
-    // 16 pixels wide; 20 tall leaves room for the mark above and the shadow below.
-    const U = Math.max(4, Math.floor(Math.min(W / 18, H / 20, 20) * D)), x0 = Math.round((cv.width - 16 * U) / 2), y0 = Math.round((cv.height - 20 * U) / 2) + 7 * U;
+    const g = cv.getContext('2d'), still = calm.matches;
+    // The two of them holding hands, 31 pixels wide; 20 tall leaves room for the heart above and the shadow below.
+    const U = Math.max(3, Math.floor(Math.min(W / 32, H / 20, 16) * D)), left = Math.round((cv.width - 31 * U) / 2), y0 = Math.round((cv.height - 20 * U) / 2) + 7 * U;
+    const beat = still ? 0 : Math.floor(t * 4), hop = t - poked < 0.45 ? 2 : 0, swing = still || hop ? 0 : [0, 0, 1, 1][beat % 4];
     g.clearRect(0, 0, cv.width, cv.height);
-    const px = (x, y, c, a) => { g.globalAlpha = a; g.fillStyle = c; g.fillRect(x0 + x * U, y0 + y * U, U, U); };
-    const beat = still ? 0 : Math.floor(t * 4), wave = !still && !grav && scene.mark === 'permission' && beat % 12 < 6;
-    let up = !still && grav && !quiet ? [0, 1, 1, 0][Math.floor(t * 1.6) % 4] : 0;
-    if (t - poked < 0.45) up = 2;
-    const shut = quiet || (!still && t % 3.6 < 0.14);
-    for (let x = 3 + up; x < 13 - up; x++) px(x, grav ? 12 : 10, '#f4f4f5', 0.13);
-    art.rows.forEach((r, y) => [...r].forEach((ch, x) => {
-      if (ch === '.') return;
-      const a = quiet ? 0.55 : 1;
-      if (ch === 'o') { if (shut && r === art.rows[y + 1]) px(x, y - up, art.color, a); return; }
-      const arm = wave && x > 13 && (y === 4 || y === 5) ? (beat % 2 ? 3 : 2) : 0;
-      px(x, y - up - arm, art.color, a);
-    }));
-    const m = MARK[scene.mark], bob = !still && beat % 4 > 1 ? Math.round(U / 2) : 0, u = Math.round(U * 0.8);
-    g.globalAlpha = quiet ? 0.5 : 1; g.fillStyle = '#f4f4f5';
-    m.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === '#') g.fillRect(Math.round(cv.width / 2 - r.length * u / 2) + x * u, y0 - 2 * U - bob - (m.length - y) * u, u, u); }));
+    const px = (x, y, c, a = 1) => { g.globalAlpha = a; g.fillStyle = c; g.fillRect(left + x * U, y0 + y * U, U, U); };
+    Object.keys(ART).forEach((who, i) => {
+      const art = ART[who], grav = who === 'antigravity', pinged = scene.mark !== 'quiet' && scene.agent === who, x0 = i * 15;
+      const up = hop || (!still && grav ? [0, 1, 1, 0][Math.floor(t * 1.6) % 4] : 0), blink = !still && (t + i * 1.3) % 3.6 < 0.14;
+      for (let x = 3 + up; x < 13 - up; x++) px(x0 + x, grav ? 12 : 10, '#f4f4f5', 0.13);
+      // Wide open eyes when it needs you, smiling ones the rest of the time.
+      const face = pinged ? art.open : art.happy, cut = new Set((blink && pinged ? art.smile : [...face, ...art.smile]).map((p) => p.join()));
+      const wave = pinged && !grav && scene.mark === 'permission' && !still && beat % 12 < 6 ? (beat % 2 ? 3 : 2) : 0;
+      art.rows.forEach((r, y) => [...r].forEach((ch, x) => {
+        if (ch === '.' || cut.has(x + ',' + y)) return;
+        const hand = !grav && x > 13 && (y === 4 || y === 5), free = !grav && x < 2 && (y === 4 || y === 5);
+        px(x0 + x, y - up + (hand ? swing : 0) - (free ? wave : 0), art.color);
+      }));
+      art.blush.forEach(([x, y]) => px(x0 + x, y - up, '#ff8fa3'));
+      if (grav) for (const y of [4, 5]) for (const x of [16, 17]) px(x, y - hop + swing, art.color);
+      if (!pinged) return;
+      const m = MARK[scene.mark], bob = !still && beat % 4 > 1 ? Math.round(U / 2) : 0, u = Math.round(U * 0.85);
+      g.globalAlpha = 1; g.fillStyle = '#f4f4f5';
+      m.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === '#') g.fillRect(Math.round(left + (x0 + 8) * U - r.length * u / 2) + x * u, y0 - 2 * U - bob - (m.length - y) * u, u, u); }));
+    });
+    if (scene.mark === 'quiet') {
+      const big = !still && beat % 6 < 2 ? 1 : 0.85, u = U * big;
+      g.globalAlpha = 1; g.fillStyle = '#ff5d73';
+      HEART.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === '#') g.fillRect(Math.round(left + 16 * U + (x - 2.5) * u), Math.round(y0 - 3.5 * U + (y - 2) * u), Math.ceil(u), Math.ceil(u)); }));
+    }
   }
   if (!document.hidden && !$('now').hidden) requestAnimationFrame(draw); else drawing = false;
 }
@@ -107,9 +120,9 @@ function team(crew) {
   $('working').textContent = `${n} working`;
   $('asof').textContent = live ? (list.length ? '' : 'No agents are running.') : mac ? `Can't reach your Mac. Is Tailscale on? Last seen ${ago(crew.at) === 'now' ? 'just now' : ago(crew.at) + ' ago'}.` : crew ? `As of ${ago(crew.at) === 'now' ? 'just now' : ago(crew.at) + ' ago'}. Updates with each ping.` : 'Your agents show up here after the first ping.';
   $('asof').hidden = !$('asof').textContent; $('new').hidden = !mac;
-  list.forEach((a) => by.set(a.project, [...(by.get(a.project) || []), a]));
-  $('crew').replaceChildren(...[...by].flatMap(([project, as]) => {
-    const h = document.createElement('h3'); h.innerHTML = pix('claude') + '<span></span>'; h.lastChild.textContent = project;
+  list.forEach((a) => { const k = a.agent + ' ' + a.project; by.set(k, [...(by.get(k) || []), a]); });
+  $('crew').replaceChildren(...[...by].flatMap(([, as]) => {
+    const h = document.createElement('h3'); h.innerHTML = pix(as[0].agent) + '<span></span>'; h.lastChild.textContent = as[0].project;
     return [h, ...as.map((a) => {
       const e = document.createElement('div'); e.className = 'a ' + a.status; e.innerHTML = '<strong><span></span><i></i></strong><p></p>';
       e.querySelector('span').textContent = a.name; e.querySelector('i').textContent = { busy: 'Working', wait: 'Needs you', shell: 'Background', idle: 'Idle' }[a.status]; e.querySelector('p').textContent = a.doing;
@@ -133,7 +146,7 @@ $('go').addEventListener('click', async () => {
 });
 // Tapping the open tab again goes back to the robot.
 const tabs = [...document.querySelectorAll('.tab')];
-const go = (to) => { ['now', 'agents', 'reply', 'fresh', 'history'].forEach((id) => { $(id).hidden = id !== to; }); tabs.forEach((b) => b.setAttribute('aria-pressed', b.dataset.to === to)); $('note').textContent = ''; document.body.classList.toggle('chat', to === 'reply'); if (to !== 'reply') $('rtext').blur(); scrollTo(0, 0); wake(); };
+const go = (to) => { ['now', 'agents', 'reply', 'diff', 'fresh', 'history'].forEach((id) => { $(id).hidden = id !== to; }); tabs.forEach((b) => b.setAttribute('aria-pressed', b.dataset.to === to)); $('note').textContent = ''; document.body.classList.toggle('chat', to === 'reply'); if (to !== 'reply') $('rtext').blur(); scrollTo(0, 0); wake(); };
 // Follow the visible area as the keyboard opens and closes.
 const vv = window.visualViewport;
 function fit() {
@@ -147,23 +160,32 @@ if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit)
 tabs.forEach((b) => b.addEventListener('click', () => go($(b.dataset.to).hidden ? b.dataset.to : 'now')));
 go('now');
 // ---- talking to the Mac, over Tailscale
-const agentFor = (p) => (mac && p.agent === 'claude' && crewNow.find((a) => a.id && p.session.startsWith(a.id))) || null;
+const agentFor = (p) => (mac && crewNow.find((a) => a.id && p.session.startsWith(a.id))) || null;
 async function ask(path, body, ms = 7000) {
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), ms);
   try {
-    const r = await fetch(mac.url + path, { method: body ? 'POST' : 'GET', body: body && JSON.stringify(body), headers: { Authorization: 'Bearer ' + mac.token }, signal: stop.signal, cache: 'no-store' });
+    const r = await fetch(mac.url + path, { method: body ? 'POST' : 'GET', body: body instanceof Blob ? body : body && JSON.stringify(body), headers: { Authorization: 'Bearer ' + mac.token }, signal: stop.signal, cache: 'no-store' });
     return await r.json();
   } finally { clearTimeout(timer); }
 }
 let asking = false;
-// Tapping a notification lands on that agent, ready to answer.
-async function openTapped() {
-  const session = await Store.takeOpen();
+// Tapping a notification lands in that agent's chat, ready to answer.
+let opened = 0;
+async function openTapped(arriving) {
   mac = (await Store.link()) || null;
-  if (!session || session.length !== 36 || !mac) return;
-  const p = (await Store.all()).find((x) => x.session === session), a = crewNow.find((x) => x.id && session.startsWith(x.id));
-  openAgent(a || { id: session.slice(0, 8), name: p ? p.project : 'Claude', doing: '' });
-  await Store.seeSession(session);
+  const hash = decodeURIComponent((location.hash.match(/^#open=(.*)$/) || [])[1] || ''), tap = await Store.tapped(), all = await Store.all();
+  if (hash) history.replaceState(null, '', location.pathname);
+  let session = hash || (tap.at !== opened ? tap.session : '');
+  if (tap.at) opened = tap.at;
+  // iOS doesn't always say which notification was tapped. But a tapped one is gone from the list, so a new ping without one was it.
+  if (!session && arriving === true && !$('now').hidden) {
+    const p = all.filter((x) => !x.seen && Date.now() - x.at < 3600000).sort((a, b) => b.at - a.at)[0];
+    try { if (p && !(await (await navigator.serviceWorker.getRegistration()).getNotifications()).some((n) => n.tag === p.session)) session = p.session; } catch { /* stay here */ }
+  }
+  if (!mac || session.length !== 36) return;
+  const p = all.find((x) => x.session === session), a = crewNow.find((x) => x.id && session.startsWith(x.id));
+  openAgent(a || { id: session.slice(0, 8), name: p ? p.project : 'Claude', agent: p ? p.agent : 'claude' }, p && p.text);
+  await Store.seeSession(session); Store.badge();
 }
 async function refresh() {
   if (asking || document.hidden) return;
@@ -178,12 +200,13 @@ async function refresh() {
   if (!busy) await render();
 }
 // One agent: its whole conversation, updating live, with a reply box.
-const SAY = { wait: 'Needs you.', busy: 'Working. You can reply when it stops.', shell: 'Background task running. You can reply.', idle: 'Waiting for you. You can reply.' };
-function openAgent(a) {
-  if (!target || target.id !== a.id) $('rtext').value = '';
+const SAY = { wait: 'Needs you.', busy: 'Working. You can reply when it stops.', shell: 'Background task running. You can reply.', idle: 'Waiting for you. You can reply.', ended: 'This session has ended.' };
+function openAgent(a, said) {
+  if (!target || target.id !== a.id) { $('rtext').value = ''; shots.r = []; drawShots('r'); }
+  $('sure').hidden = true; $('tools').hidden = true;
   $('menu').hidden = true; $('write').hidden = false;
-  target = { id: a.id, retry: null, menu: '', items: [], more: false, first: true };
-  $('rname').textContent = a.name; $('rstate').textContent = 'Loading...'; $('rnote').textContent = ''; $('log').replaceChildren();
+  target = { id: a.id, name: a.name, retry: null, menu: '', items: [], more: false, first: true };
+  $('rname').textContent = a.name; $('rstate').textContent = 'Loading...'; $('rnote').textContent = ''; $('log').replaceChildren(...(said ? [line({ w: 'claude', t: said })] : []));
   go('reply'); grow(); fit(); readLog();
 }
 function line(m) {
@@ -200,7 +223,7 @@ function line(m) {
 // A permission prompt or question, answered with buttons instead of text.
 function drawMenu(t, d) {
   const m = d.menu, key = m ? m.key : '';
-  $('menu').hidden = !m; $('write').hidden = d.s === 'wait';
+  $('menu').hidden = !m; $('write').hidden = d.s === 'wait' || !$('sure').hidden; $('rshots').hidden = $('write').hidden;
   if (t.menu === key) return;
   t.menu = key;
   if (!m) return;
@@ -262,8 +285,9 @@ async function readLog() {
     if (!Array.isArray(d.log)) { $('rstate').textContent = d.error || 'That did not work.'; return; }
     drawMenu(t, d); if (d.n) $('rname').textContent = d.n;
     const can = d.r && (d.s === 'idle' || d.s === 'shell');
-    $('rstate').textContent = d.r ? (d.s === 'wait' && !d.menu ? "Needs you, but I can't show all of this prompt here. Answer it on your Mac." : SAY[d.s] || SAY.idle) : 'Read only: this one is not running in tmux.';
-    $('box').hidden = !d.r; $('send').disabled = t.sending || !can;
+    t.status = d.s; $('tools').hidden = false; $('halt').hidden = d.s !== 'busy' || !d.r; $('end').hidden = !d.r;
+    $('rstate').textContent = d.s === 'ended' ? SAY.ended : d.r ? (d.s === 'wait' && !d.menu ? "Needs you, but I can't show all of this prompt here. Answer it on your Mac." : SAY[d.s] || SAY.idle) : 'Read only: this one is not running in tmux.';
+    $('box').hidden = !d.r; $('send').disabled = t.sending || !can; ready();
     // Keep what was loaded before this page, unless so much happened in between that there's a gap.
     const from = d.log.length ? d.log[0].i : 0, joined = t.items.some((m) => m.i >= from), kept = joined ? t.items.filter((m) => m.i < from) : [];
     if (!kept.length) t.more = d.more;
@@ -273,52 +297,154 @@ async function readLog() {
   } catch { if (t === target) $('rstate').textContent = "Can't reach your Mac. Is Tailscale on?"; } finally { t.loading = false; }
 }
 setInterval(readLog, 3000);
-const grow = () => { const b = $('rtext'); b.style.height = '50px'; b.style.height = Math.max(50, Math.min(160, b.scrollHeight + 2)) + 'px'; };
+const grow = () => { const b = $('rtext'); b.style.height = '46px'; b.style.height = Math.max(46, Math.min(160, b.scrollHeight)) + 'px'; ready(); };
+const ready = () => $('send').classList.toggle('ready', !$('send').disabled && !!($('rtext').value.trim() || shots.r.length));
 $('rtext').addEventListener('input', () => { if (target) target.retry = null; grow(); });
+// Photos: made smaller on the phone first, which also removes where they were taken.
+const shots = { r: [], f: [] };
+function drawShots(k) {
+  $(k + 'shots').replaceChildren(...shots[k].map((p) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', ariaLabel: 'Remove photo' });
+    b.style.backgroundImage = `url(${p.url})`; b.onclick = () => { shots[k] = shots[k].filter((x) => x !== p); changed(k); };
+    return b;
+  }));
+}
+function changed(k) { drawShots(k); if (k === 'r') { if (target) target.retry = null; ready(); fit(); } else { if (launch && !launch.busy) launch = null; canStart(); } }
+async function shrink(file) {
+  const url = URL.createObjectURL(file), img = new Image();
+  try {
+    img.src = url; await img.decode();
+    const k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.85));
+    return { blob, url: URL.createObjectURL(blob) };
+  } finally { URL.revokeObjectURL(url); }
+}
+for (const k of ['r', 'f']) $(k + 'pick').addEventListener('change', async (e) => {
+  const files = [...e.target.files], say = $(k === 'r' ? 'rnote' : 'fnote'); e.target.value = ''; say.textContent = '';
+  for (const f of files) {
+    if (shots[k].length >= 4) { say.textContent = 'Up to 4 photos at a time.'; break; }
+    try { shots[k].push(await shrink(f)); } catch { say.textContent = "Couldn't read that photo."; }
+  }
+  changed(k);
+});
+async function upload(list) {
+  for (const p of list) if (!p.name) {
+    const d = await ask('/photo', p.blob, 60000);
+    if (!d.photo) throw new Error(d.error);
+    p.name = d.photo;
+  }
+  return list.map((p) => p.name);
+}
+// Stop, close, and what changed.
+async function act(path, wait, ms) {
+  const t = target; $('rnote').textContent = wait;
+  let d;
+  try { d = await ask(path, { id: crypto.randomUUID(), session: t.id }, ms); } catch { d = { error: "Can't reach your Mac, so I don't know if that worked." }; }
+  if (t === target) { $('rnote').textContent = d.ok || d.error || 'That did not work.'; readLog(); }
+  return !!d.ok && t === target;
+}
+$('halt').addEventListener('click', async () => { $('halt').disabled = true; await act('/stop', 'Stopping...', 15000); $('halt').disabled = false; });
+const sure = (on) => { $('sure').hidden = !on; $('write').hidden = on || (target && target.status === 'wait'); };
+$('end').addEventListener('click', () => {
+  $('sure').firstChild.textContent = `Close ${$('rname').textContent}?${target.status === 'busy' ? " It's still working." : target.status === 'shell' ? ' Its background task stops too.' : ''} You can resume the conversation later on your Mac.`;
+  sure(true);
+});
+$('no').addEventListener('click', () => sure(false));
+$('yes').addEventListener('click', async () => { $('yes').disabled = true; const ok = await act('/close', 'Closing...', 20000); $('yes').disabled = false; sure(false); if (ok) { target = null; go('agents'); refresh(); } });
+function fileRow(f) {
+  const d = document.createElement('details'), s = document.createElement('summary'), n = document.createElement('span');
+  n.textContent = f.f + (f.k ? ` (${f.k})` : ''); s.append(n);
+  for (const [k, sign] of [['a', '+'], ['d', '-']]) if (f[k]) s.append(Object.assign(document.createElement('i'), { className: k === 'a' ? 'plus' : 'minus', textContent: sign + f[k] }));
+  d.append(s);
+  d.addEventListener('toggle', () => {
+    if (!d.open || d.childElementCount > 1) return;
+    if (f.p) {
+      const pre = document.createElement('pre'), box = document.createElement('div');
+      box.append(...f.p.split('\n').map((l) => Object.assign(document.createElement('span'), { className: { '+': 'plus', '-': 'minus', '@': 'hunk' }[l[0]] || '', textContent: l })));
+      pre.append(box); d.append(pre);
+    }
+    if (f.note || !f.p) d.append(Object.assign(document.createElement('p'), { textContent: f.note || 'No lines changed.' }));
+  });
+  return d;
+}
+const title = (t) => Object.assign(document.createElement('h3'), { textContent: t });
+$('diffs').addEventListener('click', async () => {
+  const t = target; go('diff'); $('dstate').textContent = 'Loading...'; $('dfiles').replaceChildren(); $('dlog').replaceChildren();
+  try {
+    const d = await ask(`/changes?id=${t.id}`, null, 20000);
+    if (t !== target) return;
+    if (!Array.isArray(d.files)) { $('dstate').textContent = d.error || 'That did not work.'; return; }
+    $('dstate').textContent = d.git ? `${d.branch ? 'On ' + d.branch + '. ' : ''}Includes changes from any other agent in this folder.` : "This folder doesn't use git, so you only see files edited directly, not by commands.";
+    $('dfiles').replaceChildren(title(d.git ? 'Not committed yet' : 'Edited files'), ...(d.files.length ? d.files.map(fileRow) : [Object.assign(document.createElement('p'), { textContent: 'Nothing.' })]), ...(d.more ? [Object.assign(document.createElement('p'), { textContent: `And ${d.more} more new files.` })] : []));
+    if (d.commits.length) $('dlog').replaceChildren(title('Commits since it started'), ...d.commits.map((c) => {
+      const e = document.createElement('details'), s = document.createElement('summary'), n = document.createElement('span');
+      n.textContent = c.s; s.append(n, Object.assign(document.createElement('i'), { textContent: ago(c.t * 1000) })); e.append(s);
+      e.addEventListener('toggle', async () => {
+        if (!e.open || e.childElementCount > 1) return;
+        const p = Object.assign(document.createElement('p'), { textContent: 'Loading...' }); e.append(p);
+        try { const r = await ask(`/changes?id=${t.id}&c=${c.h}`, null, 20000); if (r.files.length) p.replaceWith(...r.files.map(fileRow)); else p.textContent = 'Nothing to show.'; } catch { p.remove(); e.open = false; }
+      });
+      return e;
+    }));
+  } catch { $('dstate').textContent = "Can't reach your Mac. Is Tailscale on?"; }
+});
+$('back').addEventListener('click', () => { if (target) { go('reply'); fit(); readLog(); } else go('agents'); });
 $('box').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const text = $('rtext').value.trim(), to = target;
-  if (!text || !to || to.sending) return;
-  to.sending = true; $('send').disabled = true; $('rnote').textContent = 'Sending...';
+  const text = $('rtext').value.trim(), to = target, pics = shots.r;
+  if ((!text && !pics.length) || !to || to.sending) return;
+  to.sending = true; $('send').disabled = true; $('box').classList.add('sending'); $('rnote').textContent = 'Sending...';
   // The same id is reused when retrying, so the Mac never types a message twice.
   to.retry = to.retry || crypto.randomUUID();
   let note;
   try {
-    const d = await ask('/reply', { id: to.retry, session: to.id, text }, 25000);
+    const photos = await upload(pics), d = await ask('/reply', { id: to.retry, session: to.id, text, photos }, 30000);
     note = d.ok || d.error || 'That did not work.'; to.retry = null;
-    if (d.ok) { if (to === target) { $('rtext').value = ''; grow(); } await Store.seeSession(to.id); refresh(); }
+    if (d.ok) { if (to === target) { $('rtext').value = ''; shots.r = []; drawShots('r'); grow(); } await Store.seeSession(to.id); refresh(); }
   } catch { note = "Can't reach your Mac. Check that Tailscale is on, then tap Send again."; }
-  to.sending = false;
-  if (to === target) { $('rnote').textContent = note; $('send').disabled = false; readLog(); }
+  to.sending = false; $('box').classList.remove('sending');
+  if (to === target) { $('rnote').textContent = note; $('send').disabled = false; ready(); readLog(); }
 });
 // Starting a new session on the Mac.
-let launch = null;
-const canStart = () => { $('launch').disabled = !!(launch && launch.busy) || $('where').disabled || !$('task').value.trim(); };
+let launch = null, helper = 'claude', places = [];
+function drawPlaces() {
+  const was = $('where').value, list = places.filter((f) => helper === 'antigravity' || f.claude);
+  document.querySelectorAll('.who').forEach((b) => b.setAttribute('aria-pressed', b.dataset.who === helper));
+  $('where').replaceChildren(...list.map((f) => new Option(f.name, f.path)));
+  if (list.some((f) => f.path === was)) $('where').value = was;
+  $('where').disabled = !list.length; $('task').placeholder = `What should ${Store.NAME[helper]} do?`;
+  trustNote(); canStart();
+}
+function trustNote() {
+  const f = places.find((x) => x.path === $('where').value);
+  $('trust').hidden = !(helper === 'antigravity' && f && !f.antigravity);
+}
+document.querySelectorAll('.who').forEach((b) => { b.innerHTML = pix(b.dataset.who) + '<span></span>'; b.lastChild.textContent = Store.NAME[b.dataset.who]; b.onclick = () => { helper = b.dataset.who; if (launch && !launch.busy) launch = null; drawPlaces(); }; });
+const canStart = () => { $('launch').disabled = !!(launch && launch.busy) || $('where').disabled || !($('task').value.trim() || shots.f.length); };
 $('new').addEventListener('click', async () => {
   go('fresh'); $('fnote').textContent = ''; canStart();
   try {
-    const d = await ask('/folders'), was = $('where').value;
+    const d = await ask('/folders');
     if (!Array.isArray(d.folders)) throw new Error(d.error);
-    $('where').replaceChildren(...d.folders.map((f) => new Option(f.name, f.path)));
-    if (d.folders.some((f) => f.path === was)) $('where').value = was;
-    $('where').disabled = !d.folders.length;
+    places = d.folders; drawPlaces();
     if (!d.folders.length) $('fnote').textContent = 'No projects yet. Open Claude Code in a folder on your Mac once, and it shows up here.';
   } catch { $('fnote').textContent = "Can't reach your Mac. Is Tailscale on?"; }
   canStart();
 });
-['task', 'where'].forEach((id) => $(id).addEventListener('input', () => { if (launch && !launch.busy) launch = null; canStart(); }));
+['task', 'where'].forEach((id) => $(id).addEventListener('input', () => { if (launch && !launch.busy) launch = null; trustNote(); canStart(); }));
 $('start').addEventListener('submit', async (e) => {
   e.preventDefault();
   const folder = $('where').value, text = $('task').value.trim(), name = $('where').selectedOptions[0].text;
-  if (!text || (launch && launch.busy)) return;
+  if ((!text && !shots.f.length) || (launch && launch.busy)) return;
   // The same id is reused when retrying, so one tap never starts two sessions.
   const job = launch = launch || { id: crypto.randomUUID() };
-  job.busy = true; canStart(); $('task').readOnly = true; $('fnote').textContent = 'Starting Claude on your Mac...';
+  job.busy = true; canStart(); $('task').readOnly = true; $('fnote').textContent = `Starting ${Store.NAME[helper]} on your Mac...`;
   try {
-    const d = await ask('/start', { id: job.id, folder, text }, 60000);
+    const photos = await upload(shots.f), d = await ask('/start', { id: job.id, agent: helper, trust: !$('trust').hidden, folder, text, photos }, 60000);
     launch = null;
     if (d.session) {
-      $('task').value = ''; $('fnote').textContent = '';
+      $('task').value = ''; shots.f = []; drawShots('f'); $('fnote').textContent = '';
       if (!$('fresh').hidden) { openAgent({ id: d.session, name }); $('rnote').textContent = d.ok; }
       refresh();
     } else $('fnote').textContent = d.error || 'That did not work.';
@@ -330,14 +456,15 @@ $('pair').addEventListener('click', () => {
   if (!installed || !canPush || Notification.permission !== 'granted') { $('note').textContent = 'Turn on pings first, from the main screen.'; return; }
   copyCode((s) => { $('note').textContent = s; });
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { render().then(openTapped).then(refresh); readLog(); } });
+addEventListener('hashchange', () => openTapped());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { render().then(() => openTapped(true)).then(refresh); readLog(); } });
 setInterval(refresh, 10000);
 setInterval(() => { if (!document.hidden && !busy && paired) render(); }, 60000);
 if ('serviceWorker' in navigator) {
   // Switch to a new version as soon as it's ready, unless a reply is being written.
   const had = navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !$('rtext').value && !$('task').value) location.reload(); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !$('rtext').value && !$('task').value && !shots.r.length && !shots.f.length) location.reload(); });
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {});
-  navigator.serviceWorker.addEventListener('message', () => render().then(openTapped).then(refresh));
+  navigator.serviceWorker.addEventListener('message', () => render().then(() => openTapped()).then(refresh));
 }
-render().then(openTapped).then(refresh);
+render().then(() => openTapped(true)).then(refresh);

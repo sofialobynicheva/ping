@@ -1,5 +1,5 @@
 importScripts('store.js');
-const CACHE = 'ping-v9';
+const CACHE = 'ping-v11';
 const SHELL = ['./', 'store.js', 'config.js', 'md.js', 'app.js', 'style.css', 'michroma.woff2', 'space-mono.woff2', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
@@ -23,8 +23,8 @@ self.addEventListener('push', (e) => {
   const p = Store.clean(d);
   e.waitUntil((async () => {
     try { await Store.add(p); await Store.setAgents(p.at, Store.cleanAgents(d.agents)); await Store.setLink(d.link); await Store.badge(); } catch { /* the alert matters most */ }
-    await self.registration.showNotification(`${Store.NAME[p.agent]} ${Store.VERB[p.kind]}`, {
-      body: [p.project, p.text].filter(Boolean).join(': '), tag: p.session, icon: 'icon-512.png', data: { session: p.agent === 'claude' ? p.session : '' }
+    await self.registration.showNotification((p.agent === 'antigravity' ? 'Antigravity: ' : '') + (p.project || `${Store.NAME[p.agent]} ${Store.VERB[p.kind]}`), {
+      body: (p.kind === 'done' ? 'Done. ' : '') + p.text, tag: p.session, icon: 'icon-512.png', data: { session: p.session }
     });
     (await self.clients.matchAll({ type: 'window' })).forEach((c) => c.postMessage('ping'));
   })());
@@ -34,8 +34,9 @@ self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   e.waitUntil((async () => {
     // Saved first, so the app opens the right agent however iOS chooses to launch it.
-    try { await Store.setOpen((e.notification.data || {}).session); } catch { /* still open the app */ }
-    const [c] = await self.clients.matchAll({ type: 'window' });
-    if (c) { c.postMessage('ping'); await c.focus(); } else await self.clients.openWindow('./');
+    const session = (e.notification.data || {}).session || '';
+    try { await Store.setOpen(session); } catch { /* still open the app */ }
+    const [c] = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (c) { c.postMessage('tapped'); await c.focus(); } else await self.clients.openWindow('./#open=' + encodeURIComponent(session));
   })());
 });

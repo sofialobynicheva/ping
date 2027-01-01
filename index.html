@@ -18,7 +18,7 @@
 <nav><span class="sq"></span><b>PING</b><button class="tab" data-to="agents" type="button">Agents</button><button class="tab" data-to="history" type="button">History</button></nav>
 
 <main id="now">
-  <canvas id="cv" role="img" aria-label="Pixel robot"></canvas>
+  <canvas id="cv" role="img" aria-label="Claude and Antigravity holding hands"></canvas>
   <section aria-live="polite">
     <h1 id="title"></h1>
     <p id="project"></p>
@@ -36,22 +36,35 @@
 </main>
 
 <main id="reply" hidden>
-  <header><h2 id="rname"></h2><p id="rstate" role="status"></p></header>
+  <header><h2 id="rname"></h2><p id="rstate" role="status"></p><div id="tools"><button id="halt" type="button">Stop</button><button id="diffs" type="button">Changes</button><button id="end" type="button">Close</button></div></header>
   <div id="log"></div>
   <form id="box">
     <p id="rnote" role="status"></p>
     <section id="menu" hidden><pre id="mtext" tabindex="0"></pre><div id="mopts"></div></section>
-    <div id="write"><textarea id="rtext" rows="1" maxlength="2000" placeholder="Reply" aria-label="Your reply"></textarea><button id="send" class="btn" type="submit">Send</button></div>
+    <section id="sure" hidden><p></p><div class="two"><button id="yes" class="btn" type="button">Close it</button><button id="no" class="btn" type="button">Keep it</button></div></section>
+    <div class="shots" id="rshots"></div>
+    <div id="write"><label class="pick" aria-label="Add photos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><input id="rpick" type="file" accept="image/*" multiple></label><div id="pill"><textarea id="rtext" rows="1" maxlength="2000" placeholder="Message" aria-label="Your message"></textarea><button id="send" type="submit" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div></div>
   </form>
+</main>
+
+<main id="diff" hidden>
+  <div class="top"><h2>Changes</h2><button id="back" class="btn" type="button">Back</button></div>
+  <p id="dstate" role="status"></p>
+  <div id="dfiles"></div>
+  <div id="dlog"></div>
 </main>
 
 <main id="fresh" hidden>
   <h2>New session</h2>
   <form id="start">
+    <div class="two"><button class="who" data-who="claude" type="button"></button><button class="who" data-who="antigravity" type="button"></button></div>
     <label for="where">Project</label>
     <select id="where" disabled><option>Loading...</option></select>
+    <p id="trust" hidden>Antigravity hasn't worked in this folder before. Starting lets it read, edit and run things there.</p>
     <label for="task">First message</label>
     <textarea id="task" maxlength="2000" placeholder="What should Claude do?"></textarea>
+    <div class="shots" id="fshots"></div>
+    <label class="btn add">Add photos<input id="fpick" type="file" accept="image/*" multiple></label>
     <button id="launch" class="btn" type="submit" disabled>Start</button>
     <p id="fnote" role="status"></p>
   </form>
