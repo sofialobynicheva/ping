@@ -7,7 +7,7 @@ const MARK = { permission: ['##', '##', '##', '..', '##'], question: ['####', '.
 const installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-let scene = { agent: 'claude', mark: 'quiet' }, poked = -9, step = null, busy = false, paired = false, mac = null, live = false, crewNow = [], target = null, widgetCode = '';
+let scene = { agent: 'claude', mark: 'quiet' }, poked = -9, step = null, busy = false, paired = false, mac = null, live = false, crewNow = [], target = null;
 
 // ---- the robot
 function draw(ms) {
@@ -72,7 +72,7 @@ async function render() {
   paired = !!crew;
   // Stuck sessions first, then finished ones; newest first within each.
   const queue = [...open.filter((p) => p.kind !== 'done'), ...open.filter((p) => p.kind === 'done')], p = queue[0];
-  step = null; $('answer').hidden = true; $('widget').hidden = !mac;
+  step = null; $('answer').hidden = true;
   if (p) {
     const who = agentFor(p); $('answer').hidden = !who; $('answer').onclick = () => openAgent(who);
     scene = { agent: p.agent, mark: p.kind }; step = () => Store.see(p.id);
@@ -325,13 +325,6 @@ $('start').addEventListener('submit', async (e) => {
   } catch { $('fnote').textContent = "Lost the connection to your Mac. Tap Start again to check. It won't start twice."; }
   job.busy = false; $('task').readOnly = false; canStart();
 });
-$('widget').addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText(widgetCode.replace('__URL__', mac.url).replace('__TOKEN__', mac.token));
-    $('note').textContent = 'Copied. Paste it into a new script in Scriptable. Keep it private: it can read and reply to your agents.';
-  } catch { $('note').textContent = 'Could not copy. Tap it again.'; }
-});
-fetch('widget.js').then((r) => r.text()).then((t) => { widgetCode = t; }).catch(() => {});
 $('wipe').addEventListener('click', async () => { await Store.clear(); await render(); });
 $('pair').addEventListener('click', () => {
   if (!installed || !canPush || Notification.permission !== 'granted') { $('note').textContent = 'Turn on pings first, from the main screen.'; return; }
