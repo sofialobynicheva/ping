@@ -7,7 +7,7 @@ const MARK = { permission: ['##', '##', '##', '..', '##'], question: ['####', '.
 const installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-let scene = { agent: 'claude', mark: 'quiet' }, poked = -9, step = null, busy = false;
+let scene = { agent: 'claude', mark: 'quiet' }, poked = -9, step = null, busy = false, paired = false;
 
 // ---- the robot
 function draw(ms) {
@@ -51,8 +51,10 @@ async function subscribe() {
 async function copyCode(say) {
   let code;
   try { code = btoa(JSON.stringify({ sub: await subscribe(), app: location.origin })); } catch (e) { say('Could not turn on pings: ' + e.message); return false; }
-  try { await navigator.clipboard.writeText(code); } catch { say('Code is ready. Tap the button again to copy it.'); return false; }
-  say('Copied. Now run the pair command on your Mac.');
+  try { await navigator.clipboard.writeText(code); } catch {
+    $('code').value = code; $('code').hidden = false; say('Select the code below and copy it, then run ~/ping/ping pair on your Mac.'); return false;
+  }
+  $('code').hidden = true; say('Copied. Now run ~/ping/ping pair on your Mac.');
   return true;
 }
 function show(title, project, text, button, count, steps) {
@@ -65,7 +67,8 @@ function show(title, project, text, button, count, steps) {
 // ---- screens
 const ago = (at) => { const m = Math.max(0, Math.round((Date.now() - at) / 60000)); return m < 1 ? 'now' : m < 60 ? m + ' min' : m < 1440 ? Math.round(m / 60) + ' hr' : new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
 async function render() {
-  const list = await Store.all(), open = list.filter((p) => !p.seen), paired = localStorage.getItem('paired');
+  const list = await Store.all(), open = list.filter((p) => !p.seen), crew = await Store.agents();
+  paired = !!crew;
   // Stuck sessions first, then finished ones; newest first within each.
   const queue = [...open.filter((p) => p.kind !== 'done'), ...open.filter((p) => p.kind === 'done')], p = queue[0];
   step = null;
@@ -84,19 +87,36 @@ async function render() {
     show(['Turn on', 'pings'], 'One tap, then Allow', 'So I can reach you when Claude needs you.', 'Turn on');
   } else if (!paired) {
     scene = { agent: 'claude', mark: 'idle' };
-    step = async () => { if (await copyCode((s) => { $('text').textContent = s; })) { localStorage.setItem('paired', '1'); return 'stay'; } return 'stay'; };
+    step = async () => { await copyCode((s) => { $('project').textContent = ''; $('text').textContent = s; }); return 'stay'; };
     show(['Pair your', 'Mac'], 'Copy the code, then on your Mac run', '~/ping/ping pair', 'Copy code');
   } else {
     scene = { agent: 'claude', mark: 'quiet' };
     show(['All', 'quiet'], 'Nothing needs you', 'Go do something fun.', '');
   }
   $('list').replaceChildren(...(list.length ? list.map(row) : [Object.assign(document.createElement('p'), { textContent: 'No pings yet.', style: 'padding:20px 0' })]));
-  Store.badge(); wake();
+  team(crew); Store.badge(); wake();
+}
+const pix = (agent) => {
+  const art = ART[agent], d = art.rows.map((r, y) => [...r].map((c, x) => (c === '#' ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('');
+  return `<svg viewBox="0 0 16 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="${art.color}" d="${d}"/></svg>`;
+};
+function team(crew) {
+  const list = crew ? crew.list : [], n = list.filter((a) => a.status === 'busy').length, by = new Map();
+  $('working').textContent = `${n} working`;
+  $('asof').textContent = crew ? `As of ${ago(crew.at) === 'now' ? 'just now' : ago(crew.at) + ' ago'}. Updates with each ping.` : 'Your agents show up here after the first ping.';
+  list.forEach((a) => by.set(a.project, [...(by.get(a.project) || []), a]));
+  $('crew').replaceChildren(...[...by].flatMap(([project, as]) => {
+    const h = document.createElement('h3'); h.innerHTML = pix('claude') + '<span></span>'; h.lastChild.textContent = project;
+    return [h, ...as.map((a) => {
+      const e = document.createElement('div'); e.className = 'a ' + a.status; e.innerHTML = '<strong><span></span><i></i></strong><p></p>';
+      e.querySelector('span').textContent = a.name; e.querySelector('i').textContent = { busy: 'Working', wait: 'Needs you', idle: 'Idle' }[a.status]; e.querySelector('p').textContent = a.doing;
+      return e;
+    })];
+  }));
 }
 function row(p) {
-  const a = document.createElement('article'), art = ART[p.agent];
-  const d = art.rows.map((r, y) => [...r].map((c, x) => (c === '#' ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('');
-  a.innerHTML = `<svg viewBox="0 0 16 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="${art.color}" d="${d}"/></svg><div><small><span></span><i></i></small><h3></h3><p></p></div>`;
+  const a = document.createElement('article');
+  a.innerHTML = `${pix(p.agent)}<div><small><span></span><i></i></small><h3></h3><p></p></div>`;
   a.querySelector('span').textContent = `${Store.NAME[p.agent]} · ${ago(p.at)}`;
   a.querySelector('i').textContent = p.seen ? '' : p.kind === 'done' ? 'Done' : 'Waiting';
   a.querySelector('h3').textContent = p.project; a.querySelector('p').textContent = p.text;
@@ -107,16 +127,18 @@ $('go').addEventListener('click', async () => {
   busy = true;
   try { if (await step() !== 'stay') await render(); } catch (e) { $('text').textContent = 'That did not work: ' + e.message; } finally { busy = false; }
 });
-$('tab').addEventListener('click', () => {
-  const h = $('history').hidden; $('history').hidden = !h; $('now').hidden = h; $('tab').textContent = h ? 'Back' : 'History'; $('note').textContent = ''; scrollTo(0, 0); wake();
-});
+// Tapping the open tab again goes back to the robot.
+const tabs = [...document.querySelectorAll('.tab')];
+const go = (to) => { ['now', 'agents', 'history'].forEach((id) => { $(id).hidden = id !== to; }); tabs.forEach((b) => b.setAttribute('aria-pressed', b.dataset.to === to)); $('note').textContent = ''; scrollTo(0, 0); wake(); };
+tabs.forEach((b) => b.addEventListener('click', () => go($(b.dataset.to).hidden ? b.dataset.to : 'now')));
+go('now');
 $('wipe').addEventListener('click', async () => { await Store.clear(); await render(); });
 $('pair').addEventListener('click', () => {
   if (!installed || !canPush || Notification.permission !== 'granted') { $('note').textContent = 'Turn on pings first, from the main screen.'; return; }
   copyCode((s) => { $('note').textContent = s; });
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
-setInterval(() => { if (!document.hidden && !busy && localStorage.getItem('paired')) render(); }, 60000);
+setInterval(() => { if (!document.hidden && !busy && paired) render(); }, 60000);
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
   navigator.serviceWorker.addEventListener('message', render);

@@ -22,7 +22,7 @@ self.addEventListener('push', (e) => {
   try { d = e.data.json(); } catch { /* still show something: iOS requires it */ }
   const p = Store.clean(d);
   e.waitUntil((async () => {
-    try { await Store.add(p); await Store.badge(); } catch { /* the alert matters most */ }
+    try { await Store.add(p); await Store.setAgents(p.at, Store.cleanAgents(d.agents)); await Store.badge(); } catch { /* the alert matters most */ }
     await self.registration.showNotification(`${Store.NAME[p.agent]} ${Store.VERB[p.kind]}`, {
       body: [p.project, p.text].filter(Boolean).join(': '), tag: p.session, icon: 'icon-512.png'
     });

@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<nav><span class="sq"></span><b>PING</b><button id="tab" type="button">History</button></nav>
+<nav><span class="sq"></span><b>PING</b><button class="tab" data-to="agents" type="button">Agents</button><button class="tab" data-to="history" type="button">History</button></nav>
 
 <main id="now">
   <canvas id="cv" role="img" aria-label="Pixel robot"></canvas>
@@ -24,8 +24,15 @@
     <p id="project"></p>
     <p id="text"></p>
     <ol id="steps" hidden></ol>
+    <textarea id="code" readonly hidden aria-label="Phone code"></textarea>
     <div class="row"><button id="go" class="btn" type="button"></button><span id="count"></span></div>
   </section>
+</main>
+
+<main id="agents" hidden>
+  <h2 id="working"></h2>
+  <p id="asof"></p>
+  <div id="crew"></div>
 </main>
 
 <main id="history" hidden>

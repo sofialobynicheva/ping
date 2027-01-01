@@ -3,7 +3,7 @@ const Store = (() => {
   const KEEP = 100;
   const open = () => new Promise((ok, no) => {
     const r = indexedDB.open('ping', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('pings', { keyPath: 'id' });
+    r.onupgradeneeded = () => { r.result.createObjectStore('pings', { keyPath: 'id' }); r.result.createObjectStore('kv'); };
     r.onsuccess = () => ok(r.result);
     r.onerror = () => no(r.error);
   });
@@ -24,6 +24,21 @@ const Store = (() => {
     s.put({ ...p, seen: false });
     list.slice(KEEP - 1).forEach((o) => s.delete(o.id));
   });
+  // The latest list of agents. Having one also means the Mac is paired.
+  async function kv(mode, fn) {
+    const db = await open();
+    return new Promise((ok, no) => {
+      const tx = db.transaction('kv', mode), q = fn(tx.objectStore('kv'));
+      tx.oncomplete = () => { db.close(); ok(q.result); };
+      tx.onerror = tx.onabort = () => { db.close(); no(tx.error); };
+    });
+  }
+  const agents = () => kv('readonly', (s) => s.get('agents'));
+  const setAgents = (at, list) => kv('readwrite', (s) => s.put({ at, list }, 'agents'));
+  const cleanAgents = (l) => (Array.isArray(l) ? l : []).slice(0, 40).map((a) => ({
+    project: String(a.p || '').slice(0, 40), name: String(a.n || '').slice(0, 60), doing: String(a.d || '').slice(0, 90),
+    status: ['busy', 'wait'].includes(a.s) ? a.s : 'idle'
+  }));
   const see = (id) => change((s, list) => list.forEach((o) => { if (o.id === id) s.put({ ...o, seen: true }); }));
   const clear = () => change((s) => s.clear());
   async function badge() {
@@ -36,7 +51,7 @@ const Store = (() => {
   const clean = (d) => ({
     id: String(d.id || Date.now()), at: Number(d.at) || Date.now(), session: String(d.session || d.id || ''),
     agent: NAME[d.agent] ? d.agent : 'claude', kind: VERB[d.kind] ? d.kind : 'question',
-    project: String(d.project || '').slice(0, 60), text: String(d.text || '').slice(0, 300)
+    project: String(d.project || '').slice(0, 110), text: String(d.text || '').slice(0, 300)
   });
-  return { all, add, see, clear, badge, clean, VERB, NAME };
+  return { all, add, agents, setAgents, cleanAgents, see, clear, badge, clean, VERB, NAME };
 })();

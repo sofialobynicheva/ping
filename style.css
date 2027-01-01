@@ -16,7 +16,18 @@ nav b { flex: 1; font-size: 11px; }
 .sq { width: 8px; height: 8px; background: linear-gradient(90deg, #dc2626, #f97316); }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-transform: uppercase; letter-spacing: .12em; font-size: 12px; min-height: 44px; -webkit-tap-highlight-color: transparent; }
 button:focus-visible { outline: 2px solid #f97316; outline-offset: 2px; }
-#tab { color: #b0b0b8; padding-left: 16px; }
+.tab { color: #b0b0b8; padding: 0 0 0 14px; }
+.tab[aria-pressed=true] { color: #fb923c; }
+#asof { font-size: 12px; padding-top: 12px; }
+#crew h3 { margin: 26px 0 6px; display: flex; align-items: center; gap: 12px; }
+#crew h3 svg { width: 32px; height: 20px; flex: none; }
+.a { padding: 12px 0; border-bottom: 1px solid #212125; }
+.a strong { font-weight: 400; display: flex; justify-content: space-between; gap: 12px; overflow-wrap: anywhere; }
+.a i { font-style: normal; font-size: 12px; flex: none; color: #9a9aa4; }
+.a.busy i { color: #fb923c; }
+.a.wait i { color: #fca5a5; }
+.a p { font-size: 12px; }
+textarea { width: 100%; height: 70px; margin-top: 8px; background: #101012; color: #f4f4f5; border: 1px solid #35353b; border-radius: 0; font: 16px monospace; }
 main { flex: 1; display: flex; flex-direction: column; width: 100%; max-width: 480px; margin: 0 auto; }
 canvas { flex: 1 1 200px; min-height: 180px; width: 100%; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 #now { height: 0; }
