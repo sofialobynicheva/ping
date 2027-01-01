@@ -30,19 +30,30 @@
 </main>
 
 <main id="agents" hidden>
-  <h2 id="working"></h2>
+  <div class="top"><h2 id="working"></h2><button id="new" class="btn" type="button" hidden>New</button></div>
   <p id="asof"></p>
   <div id="crew"></div>
 </main>
 
 <main id="reply" hidden>
   <header><h2 id="rname"></h2><p id="rstate" role="status"></p></header>
-  <button id="older" class="btn" type="button" hidden>Show earlier</button>
   <div id="log"></div>
   <form id="box">
     <p id="rnote" role="status"></p>
     <section id="menu" hidden><pre id="mtext" tabindex="0"></pre><div id="mopts"></div></section>
     <div id="write"><textarea id="rtext" rows="1" maxlength="2000" placeholder="Reply" aria-label="Your reply"></textarea><button id="send" class="btn" type="submit">Send</button></div>
+  </form>
+</main>
+
+<main id="fresh" hidden>
+  <h2>New session</h2>
+  <form id="start">
+    <label for="where">Project</label>
+    <select id="where" disabled><option>Loading...</option></select>
+    <label for="task">First message</label>
+    <textarea id="task" maxlength="2000" placeholder="What should Claude do?"></textarea>
+    <button id="launch" class="btn" type="submit" disabled>Start</button>
+    <p id="fnote" role="status"></p>
   </form>
 </main>
 
@@ -54,6 +65,7 @@
 </main>
 <script src="config.js"></script>
 <script src="store.js"></script>
+<script src="md.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
