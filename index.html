@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ping</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#080809">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ping">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><span class="sq"></span><b>PING</b><button id="tab" type="button">History</button></nav>
+
+<main id="now">
+  <canvas id="cv" role="img" aria-label="Pixel robot"></canvas>
+  <section aria-live="polite">
+    <h1 id="title"></h1>
+    <p id="project"></p>
+    <p id="text"></p>
+    <ol id="steps" hidden></ol>
+    <div class="row"><button id="go" class="btn" type="button"></button><span id="count"></span></div>
+  </section>
+</main>
+
+<main id="history" hidden>
+  <h2>History</h2>
+  <div id="list"></div>
+  <div class="row"><button id="pair" class="btn" type="button">Copy phone code</button><button id="wipe" class="btn" type="button">Clear all</button></div>
+  <p id="note" role="status"></p>
+</main>
+<script src="config.js"></script>
+<script src="store.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
