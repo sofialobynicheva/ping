@@ -1,6 +1,6 @@
 importScripts('store.js');
-const CACHE = 'ping-v1';
-const SHELL = ['./', 'store.js', 'config.js', 'app.js', 'style.css', 'press-start.woff2', 'space-mono.woff2', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+const CACHE = 'ping-v3';
+const SHELL = ['./', 'store.js', 'config.js', 'app.js', 'widget.js', 'style.css', 'press-start.woff2', 'space-mono.woff2', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys()
@@ -22,7 +22,7 @@ self.addEventListener('push', (e) => {
   try { d = e.data.json(); } catch { /* still show something: iOS requires it */ }
   const p = Store.clean(d);
   e.waitUntil((async () => {
-    try { await Store.add(p); await Store.setAgents(p.at, Store.cleanAgents(d.agents)); await Store.badge(); } catch { /* the alert matters most */ }
+    try { await Store.add(p); await Store.setAgents(p.at, Store.cleanAgents(d.agents)); await Store.setLink(d.link); await Store.badge(); } catch { /* the alert matters most */ }
     await self.registration.showNotification(`${Store.NAME[p.agent]} ${Store.VERB[p.kind]}`, {
       body: [p.project, p.text].filter(Boolean).join(': '), tag: p.session, icon: 'icon-512.png'
     });

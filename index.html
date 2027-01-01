@@ -25,7 +25,7 @@
     <p id="text"></p>
     <ol id="steps" hidden></ol>
     <textarea id="code" readonly hidden aria-label="Phone code"></textarea>
-    <div class="row"><button id="go" class="btn" type="button"></button><span id="count"></span></div>
+    <div class="row"><button id="go" class="btn" type="button"></button><button id="answer" class="btn" type="button" hidden>Open</button><span id="count"></span></div>
   </section>
 </main>
 
@@ -35,10 +35,20 @@
   <div id="crew"></div>
 </main>
 
+<main id="reply" hidden>
+  <header><h2 id="rname"></h2><p id="rstate" role="status"></p></header>
+  <button id="older" class="btn" type="button" hidden>Show earlier</button>
+  <div id="log"></div>
+  <form id="box">
+    <p id="rnote" role="status"></p>
+    <div><textarea id="rtext" rows="1" maxlength="2000" placeholder="Reply" aria-label="Your reply"></textarea><button id="send" class="btn" type="submit">Send</button></div>
+  </form>
+</main>
+
 <main id="history" hidden>
   <h2>History</h2>
   <div id="list"></div>
-  <div class="row"><button id="pair" class="btn" type="button">Copy phone code</button><button id="wipe" class="btn" type="button">Clear all</button></div>
+  <div class="row wrap"><button id="wipe" class="btn" type="button">Clear history</button><button id="widget" class="btn" type="button" hidden>Copy widget</button><button id="pair" class="btn" type="button">Copy phone code</button></div>
   <p id="note" role="status"></p>
 </main>
 <script src="config.js"></script>

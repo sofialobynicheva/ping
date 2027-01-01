@@ -7,7 +7,7 @@ const MARK = { permission: ['##', '##', '##', '..', '##'], question: ['####', '.
 const installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-let scene = { agent: 'claude', mark: 'quiet' }, poked = -9, step = null, busy = false, paired = false;
+let scene = { agent: 'claude', mark: 'quiet' }, poked = -9, step = null, busy = false, paired = false, mac = null, live = false, crewNow = [], target = null, widgetCode = '';
 
 // ---- the robot
 function draw(ms) {
@@ -68,11 +68,13 @@ function show(title, project, text, button, count, steps) {
 const ago = (at) => { const m = Math.max(0, Math.round((Date.now() - at) / 60000)); return m < 1 ? 'now' : m < 60 ? m + ' min' : m < 1440 ? Math.round(m / 60) + ' hr' : new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
 async function render() {
   const list = await Store.all(), open = list.filter((p) => !p.seen), crew = await Store.agents();
+  mac = (await Store.link()) || null; crewNow = crew ? crew.list : [];
   paired = !!crew;
   // Stuck sessions first, then finished ones; newest first within each.
   const queue = [...open.filter((p) => p.kind !== 'done'), ...open.filter((p) => p.kind === 'done')], p = queue[0];
-  step = null;
+  step = null; $('answer').hidden = true; $('widget').hidden = !mac;
   if (p) {
+    const who = agentFor(p); $('answer').hidden = !who; $('answer').onclick = () => openAgent(who);
     scene = { agent: p.agent, mark: p.kind }; step = () => Store.see(p.id);
     show([Store.NAME[p.agent], Store.VERB[p.kind]], p.project, p.text, 'Got it', queue.length > 1 ? `1 of ${queue.length}` : ago(p.at));
   } else if (!installed) {
@@ -103,13 +105,14 @@ const pix = (agent) => {
 function team(crew) {
   const list = crew ? crew.list : [], n = list.filter((a) => a.status === 'busy').length, by = new Map();
   $('working').textContent = `${n} working`;
-  $('asof').textContent = crew ? `As of ${ago(crew.at) === 'now' ? 'just now' : ago(crew.at) + ' ago'}. Updates with each ping.` : 'Your agents show up here after the first ping.';
+  $('asof').textContent = live ? 'Live from your Mac.' : mac ? `Can't reach your Mac. Is Tailscale on? Last seen ${ago(crew.at) === 'now' ? 'just now' : ago(crew.at) + ' ago'}.` : crew ? `As of ${ago(crew.at) === 'now' ? 'just now' : ago(crew.at) + ' ago'}. Updates with each ping.` : 'Your agents show up here after the first ping.';
   list.forEach((a) => by.set(a.project, [...(by.get(a.project) || []), a]));
   $('crew').replaceChildren(...[...by].flatMap(([project, as]) => {
     const h = document.createElement('h3'); h.innerHTML = pix('claude') + '<span></span>'; h.lastChild.textContent = project;
     return [h, ...as.map((a) => {
       const e = document.createElement('div'); e.className = 'a ' + a.status; e.innerHTML = '<strong><span></span><i></i></strong><p></p>';
-      e.querySelector('span').textContent = a.name; e.querySelector('i').textContent = { busy: 'Working', wait: 'Needs you', idle: 'Idle' }[a.status]; e.querySelector('p').textContent = a.doing;
+      e.querySelector('span').textContent = a.name; e.querySelector('i').textContent = { busy: 'Working', wait: 'Needs you', shell: 'Background', idle: 'Idle' }[a.status]; e.querySelector('p').textContent = a.doing;
+      if (mac) { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: a.name }); e.querySelector('span').replaceChildren(b); e.onclick = () => openAgent(a); }
       return e;
     })];
   }));
@@ -129,18 +132,106 @@ $('go').addEventListener('click', async () => {
 });
 // Tapping the open tab again goes back to the robot.
 const tabs = [...document.querySelectorAll('.tab')];
-const go = (to) => { ['now', 'agents', 'history'].forEach((id) => { $(id).hidden = id !== to; }); tabs.forEach((b) => b.setAttribute('aria-pressed', b.dataset.to === to)); $('note').textContent = ''; scrollTo(0, 0); wake(); };
+const go = (to) => { ['now', 'agents', 'reply', 'history'].forEach((id) => { $(id).hidden = id !== to; }); tabs.forEach((b) => b.setAttribute('aria-pressed', b.dataset.to === to)); $('note').textContent = ''; scrollTo(0, 0); wake(); };
 tabs.forEach((b) => b.addEventListener('click', () => go($(b.dataset.to).hidden ? b.dataset.to : 'now')));
 go('now');
+// ---- talking to the Mac, over Tailscale
+const agentFor = (p) => (mac && p.agent === 'claude' && crewNow.find((a) => a.id && p.session.startsWith(a.id))) || null;
+async function ask(path, body, ms = 7000) {
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), ms);
+  try {
+    const r = await fetch(mac.url + path, { method: body ? 'POST' : 'GET', body: body && JSON.stringify(body), headers: { Authorization: 'Bearer ' + mac.token }, signal: stop.signal, cache: 'no-store' });
+    return await r.json();
+  } finally { clearTimeout(timer); }
+}
+let asking = false;
+async function refresh() {
+  if (asking || document.hidden) return;
+  asking = true;
+  try {
+    mac = (await Store.link()) || null;
+    if (!mac) return;
+    const d = await ask('/status'), list = Store.cleanAgents(d.agents);
+    if (!Array.isArray(d.agents)) throw new Error(d.error);
+    live = true; await Store.setAgents(d.at, list); await Store.settle(d.at, list);
+  } catch { live = false; } finally { asking = false; }
+  if (!busy) await render();
+}
+// One agent: its whole conversation, updating live, with a reply box.
+const SAY = { wait: 'Needs you. Answer this one on your Mac.', busy: 'Working. You can reply when it stops.', shell: 'Background task running. You can reply.', idle: 'Waiting for you. You can reply.' };
+function openAgent(a) {
+  if (!target || target.id !== a.id) $('rtext').value = '';
+  target = { id: a.id, retry: null, n: 80, seen: '', first: true };
+  $('rname').textContent = a.name; $('rstate').textContent = 'Loading...'; $('rnote').textContent = ''; $('log').replaceChildren(); $('older').hidden = true;
+  grow(); go('reply'); readLog();
+}
+function line(m) {
+  if (m.w !== 'step') return Object.assign(document.createElement('div'), { className: m.w === 'you' ? 'you' : 'claude', textContent: m.t });
+  const d = document.createElement('details'), s = Object.assign(document.createElement('summary'), { textContent: m.t });
+  if (m.o === undefined) d.className = 'run';
+  d.append(s, Object.assign(document.createElement('pre'), { textContent: [m.n + (m.d ? ': ' + m.d : ''), m.o === undefined ? 'Still running, or no result.' : m.o].filter(Boolean).join('\n\n') }));
+  return d;
+}
+async function readLog() {
+  const t = target;
+  if (!t || t.loading || $('reply').hidden || document.hidden) return;
+  t.loading = true;
+  try {
+    const d = await ask(`/log?id=${t.id}&n=${t.n}`, null, 12000);
+    if (t !== target) return;
+    if (!Array.isArray(d.log)) { $('rstate').textContent = d.error || 'That did not work.'; return; }
+    const can = d.r && (d.s === 'idle' || d.s === 'shell');
+    $('rstate').textContent = d.r ? SAY[d.s] || SAY.idle : 'Read only: this one is not running in tmux.';
+    $('box').hidden = !d.r; $('send').disabled = t.sending || !can;
+    const now = JSON.stringify(d.log);
+    if (now !== t.seen) {
+      const page = document.scrollingElement, end = t.first || page.scrollHeight - page.scrollTop - innerHeight < 120, tall = page.scrollHeight, old = t.grew;
+      const open = new Set([...$('log').querySelectorAll('details[open] summary')].map((s) => s.textContent));
+      $('log').replaceChildren(...d.log.map(line));
+      $('log').querySelectorAll('summary').forEach((s) => { if (open.has(s.textContent)) s.parentNode.open = true; });
+      $('older').hidden = !d.more || t.n >= 1000;
+      if (old) page.scrollTop += page.scrollHeight - tall; else if (end) page.scrollTop = page.scrollHeight;
+      t.seen = now; t.first = t.grew = false;
+    }
+  } catch { if (t === target) $('rstate').textContent = "Can't reach your Mac. Is Tailscale on?"; } finally { t.loading = false; }
+}
+setInterval(readLog, 3000);
+$('older').addEventListener('click', () => { if (target) { target.n = Math.min(1000, target.n + 200); target.grew = true; readLog(); } });
+const grow = () => { const b = $('rtext'); b.style.height = '50px'; b.style.height = Math.min(160, b.scrollHeight + 2) + 'px'; };
+$('rtext').addEventListener('input', () => { if (target) target.retry = null; grow(); });
+$('box').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = $('rtext').value.trim(), to = target;
+  if (!text || !to || to.sending) return;
+  to.sending = true; $('send').disabled = true; $('rnote').textContent = 'Sending...';
+  // The same id is reused when retrying, so the Mac never types a message twice.
+  to.retry = to.retry || crypto.randomUUID();
+  let note;
+  try {
+    const d = await ask('/reply', { id: to.retry, session: to.id, text }, 25000);
+    note = d.ok || d.error || 'That did not work.'; to.retry = null;
+    if (d.ok) { if (to === target) { $('rtext').value = ''; grow(); } await Store.seeSession(to.id); refresh(); }
+  } catch { note = "Can't reach your Mac. Check that Tailscale is on, then tap Send again."; }
+  to.sending = false;
+  if (to === target) { $('rnote').textContent = note; $('send').disabled = false; readLog(); }
+});
+$('widget').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(widgetCode.replace('__URL__', mac.url).replace('__TOKEN__', mac.token));
+    $('note').textContent = 'Copied. Paste it into a new script in Scriptable. Keep it private: it can read and reply to your agents.';
+  } catch { $('note').textContent = 'Could not copy. Tap it again.'; }
+});
+fetch('widget.js').then((r) => r.text()).then((t) => { widgetCode = t; }).catch(() => {});
 $('wipe').addEventListener('click', async () => { await Store.clear(); await render(); });
 $('pair').addEventListener('click', () => {
   if (!installed || !canPush || Notification.permission !== 'granted') { $('note').textContent = 'Turn on pings first, from the main screen.'; return; }
   copyCode((s) => { $('note').textContent = s; });
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); refresh(); } });
+setInterval(refresh, 10000);
 setInterval(() => { if (!document.hidden && !busy && paired) render(); }, 60000);
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
-  navigator.serviceWorker.addEventListener('message', render);
+  navigator.serviceWorker.addEventListener('message', () => render().then(refresh));
 }
-render();
+render().then(refresh);
