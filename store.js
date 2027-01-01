@@ -55,7 +55,7 @@ const Store = (() => {
     if (p.kind !== 'done' && (!a || (stuck ? a.status !== 'wait' : a.status === 'busy'))) s.put({ ...p, seen: true });
   }));
   const seeSession = (id) => change((s, list) => list.forEach((p) => { if (!p.seen && p.session.startsWith(id)) s.put({ ...p, seen: true }); }));
-  const see = (id) => change((s, list) => list.forEach((o) => { if (o.id === id) s.put({ ...o, seen: true }); }));
+  const seeAll = () => change((s, list) => list.forEach((p) => { if (!p.seen) s.put({ ...p, seen: true }); }));
   const clear = () => change((s) => s.clear());
   async function badge() {
     const n = (await all()).filter((p) => !p.seen && p.kind !== 'done').length;
@@ -69,5 +69,5 @@ const Store = (() => {
     agent: NAME[d.agent] ? d.agent : 'claude', kind: VERB[d.kind] ? d.kind : 'question',
     project: String(d.project || '').slice(0, 110), text: String(d.text || '').slice(0, 300)
   });
-  return { all, add, agents, setAgents, cleanAgents, link, setLink, setOpen, tapped, settle, seeSession, see, clear, badge, clean, VERB, NAME };
+  return { all, add, agents, setAgents, cleanAgents, link, setLink, setOpen, tapped, settle, seeSession, seeAll, clear, badge, clean, VERB, NAME };
 })();

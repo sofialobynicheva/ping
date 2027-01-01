@@ -187,3 +187,4 @@ html[style*='--tall'] body.chat { top: var(--top, 0px); bottom: auto; height: va
 #log { padding-bottom: calc(var(--box, 90px) + 6px); scroll-padding-bottom: var(--box, 90px); -webkit-mask-image: linear-gradient(transparent, #000 18px); mask-image: linear-gradient(transparent, #000 18px); }
 #box { position: absolute; left: -20px; right: -20px; bottom: 0; padding: 26px 20px max(12px, calc(env(safe-area-inset-bottom) - 8px)); background: linear-gradient(transparent, rgba(16,16,18,.94) 30px, #101012 60%); pointer-events: none; }
 #box > * { pointer-events: auto; }
+#brand { margin-right: auto; display: flex; align-items: center; gap: 10px; padding: 0 16px 0 0; letter-spacing: 0; } #brand b { flex: none; text-align: left; }

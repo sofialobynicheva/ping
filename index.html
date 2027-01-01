@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<nav><span class="sq"></span><b>SWARM</b><button class="tab" data-to="agents" type="button">Agents</button><button class="tab" data-to="history" type="button">History</button></nav>
+<nav><button id="brand" type="button" aria-label="Swarm, all agents"><span class="sq"></span><b>SWARM</b></button><button class="tab" data-to="agents" type="button">Agents</button><button class="tab" data-to="history" type="button">History</button></nav>
 
 <main id="now">
   <canvas id="cv" role="img" aria-label="Claude and Antigravity holding hands"></canvas>
@@ -25,7 +25,7 @@
     <p id="text"></p>
     <ol id="steps" hidden></ol>
     <textarea id="code" readonly hidden aria-label="Phone code"></textarea>
-    <div class="row"><button id="go" class="btn" type="button"></button><button id="answer" class="btn" type="button" hidden>Open</button><span id="count"></span></div>
+    <div class="row"><button id="go" class="btn" type="button"></button><span id="count"></span></div>
   </section>
 </main>
 

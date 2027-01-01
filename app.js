@@ -10,7 +10,7 @@ const HEART = ['.#.#.', '#####', '#####', '.###.', '..#..'];
 const installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-let scene = { agent: 'claude', mark: 'quiet' }, poked = -9, step = null, busy = false, paired = false, mac = null, live = false, crewNow = [], target = null;
+let scene = { agent: 'claude', mark: 'quiet' }, poked = -9, step = null, busy = false, paired = false, setup = false, booted = false, mac = null, live = false, crewNow = [], target = null;
 
 // ---- the robot
 function draw(ms) {
@@ -80,17 +80,10 @@ function show(title, project, text, button, count, steps) {
 // ---- screens
 const ago = (at) => { const m = Math.max(0, Math.round((Date.now() - at) / 60000)); return m < 1 ? 'now' : m < 60 ? m + ' min' : m < 1440 ? Math.round(m / 60) + ' hr' : new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
 async function render() {
-  const list = await Store.all(), open = list.filter((p) => !p.seen), crew = await Store.agents();
+  const list = await Store.all(), crew = await Store.agents();
   mac = (await Store.link()) || null; crewNow = crew ? crew.list : [];
-  paired = !!crew;
-  // Stuck sessions first, then finished ones; newest first within each.
-  const queue = [...open.filter((p) => p.kind !== 'done'), ...open.filter((p) => p.kind === 'done')], p = queue[0];
-  step = null; $('answer').hidden = true;
-  if (p) {
-    const who = agentFor(p); $('answer').hidden = !who; $('answer').onclick = () => openAgent(who);
-    scene = { agent: p.agent, mark: p.kind }; step = () => Store.see(p.id);
-    show([Store.NAME[p.agent], Store.VERB[p.kind]], p.project, p.text, 'Got it', queue.length > 1 ? `1 of ${queue.length}` : ago(p.at));
-  } else if (!installed) {
+  paired = !!crew; step = null; setup = true;
+  if (!installed) {
     scene = { agent: 'claude', mark: 'permission' };
     show(['Add me', 'first'], 'Put Ping on your Home Screen', '', '', '', ['Open this page in Safari', 'Tap Share, then Add to Home Screen', 'Open Ping from its new icon']);
   } else if (!canPush || Notification.permission === 'denied') {
@@ -104,10 +97,10 @@ async function render() {
     scene = { agent: 'claude', mark: 'idle' };
     step = async () => { await copyCode((s) => { $('project').textContent = ''; $('text').textContent = s; }); return 'stay'; };
     show(['Pair your', 'Mac'], 'Copy the code, then on your Mac run', '~/ping/ping pair', 'Copy code');
-  } else {
-    scene = { agent: 'claude', mark: 'quiet' };
-    show(['All', 'quiet'], 'Nothing needs you', 'Go do something fun.', '');
-  }
+  } else setup = false;
+  // The first screen is only for setting up. After that the app opens on the agents.
+  if (setup && !booted) go('now'); else if (!setup && !$('now').hidden) go('agents');
+  booted = true;
   $('list').replaceChildren(...(list.length ? list.map(row) : [Object.assign(document.createElement('p'), { textContent: 'No pings yet.', style: 'padding:20px 0' })]));
   team(crew); Store.badge(); wake();
 }
@@ -144,9 +137,10 @@ $('go').addEventListener('click', async () => {
   busy = true;
   try { if (await step() !== 'stay') await render(); } catch (e) { $('text').textContent = 'That did not work: ' + e.message; } finally { busy = false; }
 });
-// Tapping the open tab again goes back to the robot.
 const tabs = [...document.querySelectorAll('.tab')];
-const go = (to) => { ['now', 'agents', 'reply', 'diff', 'fresh', 'history'].forEach((id) => { $(id).hidden = id !== to; }); tabs.forEach((b) => b.setAttribute('aria-pressed', b.dataset.to === to)); $('note').textContent = ''; document.body.classList.toggle('chat', to === 'reply'); if (to !== 'reply') $('rtext').blur(); scrollTo(0, 0); wake(); };
+// Having looked through History counts as having seen what's in it, which clears the number on the icon.
+const looked = () => { if (!$('history').hidden) Store.seeAll().then(() => { Store.badge(); render(); }); };
+const go = (to) => { if (to !== 'history') looked(); ['now', 'agents', 'reply', 'diff', 'fresh', 'history'].forEach((id) => { $(id).hidden = id !== to; }); tabs.forEach((b) => b.setAttribute('aria-pressed', b.dataset.to === to)); $('note').textContent = ''; document.body.classList.toggle('chat', to === 'reply'); if (to !== 'reply') $('rtext').blur(); scrollTo(0, 0); wake(); };
 // Follow the visible area as the keyboard opens and closes.
 const vv = window.visualViewport;
 function fit() {
@@ -168,8 +162,9 @@ const sized = new ResizeObserver(() => {
 });
 sized.observe($('box')); sized.observe($('log'));
 if (vv) { addEventListener('resize', fit); ['focus', 'blur'].forEach((k) => $('rtext').addEventListener(k, fit)); vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit(); }
-tabs.forEach((b) => b.addEventListener('click', () => go($(b.dataset.to).hidden ? b.dataset.to : 'now')));
-go('now');
+tabs.forEach((b) => b.addEventListener('click', () => go(setup && !$(b.dataset.to).hidden ? 'now' : b.dataset.to)));
+$('brand').addEventListener('click', () => go(setup ? 'now' : 'agents'));
+go('agents');
 // ---- talking to the Mac, over Tailscale
 const agentFor = (p) => (mac && crewNow.find((a) => a.id && p.session.startsWith(a.id))) || null;
 async function ask(path, body, ms = 7000) {
@@ -191,7 +186,7 @@ async function openTapped(arriving) {
   let session = hash || (tap.at !== opened ? tap.session : '');
   if (tap.at) opened = tap.at;
   // iOS doesn't always say which notification was tapped. But a tapped one is gone from the list, so a new ping without one was it.
-  if (!session && arriving === true && !$('now').hidden) {
+  if (!session && arriving === true && !$('agents').hidden) {
     const p = all.filter((x) => !x.seen && Date.now() - x.at < 3600000).sort((a, b) => b.at - a.at)[0];
     try { if (p && !(await (await navigator.serviceWorker.getRegistration()).getNotifications()).some((n) => n.tag === p.session)) session = p.session; } catch { /* stay here */ }
   }
@@ -466,11 +461,11 @@ $('start').addEventListener('submit', async (e) => {
 });
 $('wipe').addEventListener('click', async () => { await Store.clear(); await render(); });
 $('pair').addEventListener('click', () => {
-  if (!installed || !canPush || Notification.permission !== 'granted') { $('note').textContent = 'Turn on pings first, from the main screen.'; return; }
+  if (!installed || !canPush || Notification.permission !== 'granted') { $('note').textContent = 'Turn on pings first, by tapping Swarm.'; return; }
   copyCode((s) => { $('note').textContent = s; });
 });
 addEventListener('hashchange', () => openTapped());
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { render().then(() => openTapped(true)).then(refresh); readLog(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) looked(); else { render().then(() => openTapped(true)).then(refresh); readLog(); } });
 setInterval(refresh, 10000);
 setInterval(() => { if (!document.hidden && !busy && paired) render(); }, 60000);
 if ('serviceWorker' in navigator) {
