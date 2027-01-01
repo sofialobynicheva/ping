@@ -152,6 +152,8 @@ const vv = window.visualViewport;
 function fit() {
   if (!vv) return;
   const css = document.documentElement.style, keys = screen.height - vv.height > 200;
+  // iOS gives a Home Screen app the whole screen only while its page is at least that tall. The chat is pinned, so without this its page is empty and iOS takes the status bar's height off the bottom.
+  css.setProperty('--full', (installed && innerWidth === screen.width ? screen.height : 0) + 'px');
   // Pinned to the edges the phone gives the app. Only the keyboard, which covers part of that, needs measuring.
   if (keys) { css.setProperty('--tall', vv.height + 'px'); css.setProperty('--top', vv.offsetTop + 'px'); } else { css.removeProperty('--tall'); css.setProperty('--top', '0px'); }
   document.body.classList.toggle('keys', document.activeElement === $('rtext') && keys);

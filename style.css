@@ -180,6 +180,7 @@ body.chat { background: linear-gradient(#080809, #101012 85%); }
 .a.wait i { color: #ff8a4c; } .a.busy i, .a.shell i { color: #b0b0b8; }
 
 /* The app reaches the real bottom of the screen, and the chat runs behind its message box. */
+html { min-height: max(100%, var(--full, 0px)); } body { min-height: max(100dvh, var(--full, 0px)); }
 html:has(body.chat) { background: #101012; } body.chat { min-height: 0; top: 0; bottom: 0; height: auto; }
 html[style*='--tall'] body.chat { top: var(--top, 0px); bottom: auto; height: var(--tall); }
 #reply { position: relative; }
