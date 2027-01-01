@@ -178,3 +178,11 @@ body.chat { background: linear-gradient(#080809, #101012 85%); }
 .a button { font-size: 16px; color: #fff; } .a p { font-size: 13px; color: #b0b0b8; margin-top: 2px; }
 .a.idle button { color: #a5a5ae; } .a.idle p, .a.idle i { color: #85858f; } .a.wait p { color: #e6e6ea; }
 .a.wait i { color: #ff8a4c; } .a.busy i, .a.shell i { color: #b0b0b8; }
+
+/* The app reaches the real bottom of the screen, and the chat runs behind its message box. */
+body { min-height: calc(100dvh + var(--gap, 0px)); } body::after { bottom: calc(0px - var(--gap, 0px)); }
+html:has(body.chat) { background: #101012; } body.chat { min-height: 0; }
+#reply { position: relative; }
+#log { padding-bottom: calc(var(--box, 90px) + 6px); scroll-padding-bottom: var(--box, 90px); -webkit-mask-image: linear-gradient(transparent, #000 18px); mask-image: linear-gradient(transparent, #000 18px); }
+#box { position: absolute; left: -20px; right: -20px; bottom: 0; padding: 26px 20px max(12px, calc(env(safe-area-inset-bottom) - 8px)); background: linear-gradient(transparent, rgba(16,16,18,.94) 30px, #101012 60%); pointer-events: none; }
+#box > * { pointer-events: auto; }

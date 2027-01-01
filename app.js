@@ -152,11 +152,21 @@ const vv = window.visualViewport;
 function fit() {
   if (!vv) return;
   const log = $('log'), end = log.scrollHeight - log.scrollTop - log.clientHeight < 120, css = document.documentElement.style;
-  css.setProperty('--tall', vv.height + 'px'); css.setProperty('--top', vv.offsetTop + 'px');
-  document.body.classList.toggle('keys', document.activeElement === $('rtext') && screen.height - vv.height > 200);
+  const keys = screen.height - vv.height > 200, upright = innerHeight > innerWidth;
+  // An iPhone can report a Home Screen app as shorter than the screen it covers, which left a strip under the chat.
+  const full = installed && upright && !keys ? Math.max(screen.height, vv.height) : 0;
+  css.setProperty('--tall', (full || vv.height) + 'px'); css.setProperty('--top', (full ? 0 : vv.offsetTop) + 'px');
+  css.setProperty('--gap', (full ? Math.max(0, full - innerHeight) : 0) + 'px');
+  document.body.classList.toggle('keys', document.activeElement === $('rtext') && keys);
   if (end) log.scrollTop = log.scrollHeight;
 }
-if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit(); }
+// Messages scroll behind the message box, so the last one needs room to clear it.
+new ResizeObserver(() => {
+  const log = $('log'), end = log.scrollHeight - log.scrollTop - log.clientHeight < 120;
+  document.documentElement.style.setProperty('--box', $('box').offsetHeight + 'px');
+  if (end) log.scrollTop = log.scrollHeight;
+}).observe($('box'));
+if (vv) { addEventListener('resize', fit); vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit(); }
 tabs.forEach((b) => b.addEventListener('click', () => go($(b.dataset.to).hidden ? b.dataset.to : 'now')));
 go('now');
 // ---- talking to the Mac, over Tailscale
