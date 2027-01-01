@@ -132,7 +132,17 @@ $('go').addEventListener('click', async () => {
 });
 // Tapping the open tab again goes back to the robot.
 const tabs = [...document.querySelectorAll('.tab')];
-const go = (to) => { ['now', 'agents', 'reply', 'history'].forEach((id) => { $(id).hidden = id !== to; }); tabs.forEach((b) => b.setAttribute('aria-pressed', b.dataset.to === to)); $('note').textContent = ''; scrollTo(0, 0); wake(); };
+const go = (to) => { ['now', 'agents', 'reply', 'history'].forEach((id) => { $(id).hidden = id !== to; }); tabs.forEach((b) => b.setAttribute('aria-pressed', b.dataset.to === to)); $('note').textContent = ''; document.body.classList.toggle('chat', to === 'reply'); if (to !== 'reply') $('rtext').blur(); scrollTo(0, 0); wake(); };
+// Follow the visible area as the keyboard opens and closes.
+const vv = window.visualViewport;
+function fit() {
+  if (!vv) return;
+  const log = $('log'), end = log.scrollHeight - log.scrollTop - log.clientHeight < 120, css = document.documentElement.style;
+  css.setProperty('--tall', vv.height + 'px'); css.setProperty('--top', vv.offsetTop + 'px');
+  document.body.classList.toggle('keys', document.activeElement === $('rtext') && screen.height - vv.height > 200);
+  if (end) log.scrollTop = log.scrollHeight;
+}
+if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit(); }
 tabs.forEach((b) => b.addEventListener('click', () => go($(b.dataset.to).hidden ? b.dataset.to : 'now')));
 go('now');
 // ---- talking to the Mac, over Tailscale
@@ -163,7 +173,7 @@ function openAgent(a) {
   if (!target || target.id !== a.id) $('rtext').value = '';
   target = { id: a.id, retry: null, n: 80, seen: '', first: true };
   $('rname').textContent = a.name; $('rstate').textContent = 'Loading...'; $('rnote').textContent = ''; $('log').replaceChildren(); $('older').hidden = true;
-  grow(); go('reply'); readLog();
+  go('reply'); grow(); fit(); readLog();
 }
 function line(m) {
   if (m.w !== 'step') return Object.assign(document.createElement('div'), { className: m.w === 'you' ? 'you' : 'claude', textContent: m.t });
@@ -185,7 +195,7 @@ async function readLog() {
     $('box').hidden = !d.r; $('send').disabled = t.sending || !can;
     const now = JSON.stringify(d.log);
     if (now !== t.seen) {
-      const page = document.scrollingElement, end = t.first || page.scrollHeight - page.scrollTop - innerHeight < 120, tall = page.scrollHeight, old = t.grew;
+      const page = $('log'), end = t.first || page.scrollHeight - page.scrollTop - page.clientHeight < 120, tall = page.scrollHeight, old = t.grew;
       const open = new Set([...$('log').querySelectorAll('details[open] summary')].map((s) => s.textContent));
       $('log').replaceChildren(...d.log.map(line));
       $('log').querySelectorAll('summary').forEach((s) => { if (open.has(s.textContent)) s.parentNode.open = true; });
@@ -197,7 +207,7 @@ async function readLog() {
 }
 setInterval(readLog, 3000);
 $('older').addEventListener('click', () => { if (target) { target.n = Math.min(1000, target.n + 200); target.grew = true; readLog(); } });
-const grow = () => { const b = $('rtext'); b.style.height = '50px'; b.style.height = Math.min(160, b.scrollHeight + 2) + 'px'; };
+const grow = () => { const b = $('rtext'); b.style.height = '50px'; b.style.height = Math.max(50, Math.min(160, b.scrollHeight + 2)) + 'px'; };
 $('rtext').addEventListener('input', () => { if (target) target.retry = null; grow(); });
 $('box').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -231,7 +241,10 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { re
 setInterval(refresh, 10000);
 setInterval(() => { if (!document.hidden && !busy && paired) render(); }, 60000);
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  // Switch to a new version as soon as it's ready, unless a reply is being written.
+  const had = navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !$('rtext').value) location.reload(); });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {});
   navigator.serviceWorker.addEventListener('message', () => render().then(refresh));
 }
 render().then(refresh);

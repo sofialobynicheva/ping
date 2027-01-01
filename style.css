@@ -36,7 +36,7 @@ button:focus-visible { outline: 2px solid #f97316; outline-offset: 2px; }
 #reply h2 { border: 0; font-size: 14px; padding: 18px 0 6px; overflow-wrap: anywhere; }
 #rstate { font-size: 12px; }
 #older { align-self: center; margin-top: 16px; }
-#log { flex: 1; padding: 6px 0 16px; }
+#log { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 6px 0 16px; }
 #log > * { margin-top: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .claude { color: #f4f4f5; }
 .you { border: 1px solid #8a3a3a; padding: 10px 12px; margin-left: 32px; background: #160c0d; }
@@ -47,9 +47,16 @@ summary::-webkit-details-marker { display: none; }
 summary::before { content: ''; flex: none; width: 6px; height: 6px; background: #d97757; }
 details.run summary::before { background: #fde68a; }
 pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; background: #101012; border: 1px solid #212125; padding: 10px; margin: 4px 0 10px; max-height: 50vh; overflow-y: auto; }
-#box { position: sticky; bottom: 0; background: #080809; border-top: 1px solid #35353b; padding: 10px 0 calc(env(safe-area-inset-bottom) + 12px); margin-bottom: calc(-22px - env(safe-area-inset-bottom)); }
+#box { flex: none; border-top: 1px solid #35353b; padding: 10px 0 max(14px, env(safe-area-inset-bottom)); }
+/* The agent screen fills exactly the visible area, so the keyboard and the home bar never cover the reply box. */
+body.chat { position: fixed; left: 0; right: 0; top: var(--top, 0px); height: var(--tall, 100dvh); min-height: 0; padding-bottom: 0; overflow: hidden; background: #080809; }
+body.chat::after { display: none; }
+body.chat #reply { min-height: 0; }
+body.chat #reply header { flex: none; }
+body.keys #box { padding-bottom: 10px; }
+body.keys #reply h2 { padding-top: 6px; }
 #box div { display: flex; gap: 10px; align-items: flex-end; }
-#rtext { flex: 1; height: 50px; margin: 0; padding: 12px; line-height: 24px; font-family: 'Space Mono', monospace; resize: none; }
+#rtext { flex: 1; height: 50px; min-height: 50px; margin: 0; padding: 12px; line-height: 24px; font-family: 'Space Mono', monospace; resize: none; }
 #rtext:focus { outline: 1px solid #f97316; }
 #rnote { color: #f4f4f5; font-size: 13px; }
 #rnote:not(:empty) { padding-bottom: 8px; }
