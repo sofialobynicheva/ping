@@ -85,10 +85,10 @@ async function render() {
   paired = !!crew; step = null; setup = true;
   if (!installed) {
     scene = { agent: 'claude', mark: 'permission' };
-    show(['Add me', 'first'], 'Put Ping on your Home Screen', '', '', '', ['Open this page in Safari', 'Tap Share, then Add to Home Screen', 'Open Ping from its new icon']);
+    show(['Add me', 'first'], 'Put Swarm on your Home Screen', '', '', '', ['Open this page in Safari', 'Tap Share, then Add to Home Screen', 'Open Swarm from its new icon']);
   } else if (!canPush || Notification.permission === 'denied') {
     scene = { agent: 'claude', mark: 'question' };
-    show(['Pings', 'are off'], 'Notifications are blocked', 'Turn them on in Settings, under Notifications, then Ping.', '');
+    show(['Pings', 'are off'], 'Notifications are blocked', 'Turn them on in Settings, under Notifications, then Swarm.', '');
   } else if (Notification.permission !== 'granted') {
     scene = { agent: 'claude', mark: 'permission' };
     step = async () => { if (await Notification.requestPermission() === 'granted') await subscribe(); };
