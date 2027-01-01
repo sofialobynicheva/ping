@@ -42,6 +42,13 @@ const Store = (() => {
   // Where the Mac can be reached: only ever an address on a private Tailscale network.
   const link = () => kv('readonly', (s) => s.get('link'));
   const setLink = (l) => (l && /^https:\/\/[a-z0-9.-]+\.ts\.net$/.test(l.url) && typeof l.token === 'string' ? kv('readwrite', (s) => s.put({ url: l.url, token: l.token }, 'link')) : null);
+  // The agent whose notification was just tapped. Read once.
+  const setOpen = (session) => (session ? kv('readwrite', (s) => s.put({ session, at: Date.now() }, 'open')) : null);
+  async function takeOpen() {
+    const o = await kv('readonly', (s) => s.get('open'));
+    if (o) await kv('readwrite', (s) => s.delete('open'));
+    return o && Date.now() - o.at < 60000 ? o.session : '';
+  }
   // Clears pings that were already dealt with on the Mac, going by the live list.
   const settle = (at, agents) => change((s, list) => list.forEach((p) => {
     if (p.seen || p.agent !== 'claude' || p.session.length !== 36 || at < p.at + 8000) return;
@@ -63,5 +70,5 @@ const Store = (() => {
     agent: NAME[d.agent] ? d.agent : 'claude', kind: VERB[d.kind] ? d.kind : 'question',
     project: String(d.project || '').slice(0, 110), text: String(d.text || '').slice(0, 300)
   });
-  return { all, add, agents, setAgents, cleanAgents, link, setLink, settle, seeSession, see, clear, badge, clean, VERB, NAME };
+  return { all, add, agents, setAgents, cleanAgents, link, setLink, setOpen, takeOpen, settle, seeSession, see, clear, badge, clean, VERB, NAME };
 })();

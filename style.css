@@ -55,7 +55,12 @@ body.chat #reply { min-height: 0; }
 body.chat #reply header { flex: none; }
 body.keys #box { padding-bottom: 10px; }
 body.keys #reply h2 { padding-top: 6px; }
-#box div { display: flex; gap: 10px; align-items: flex-end; }
+#write { display: flex; gap: 10px; align-items: flex-end; }
+#mtext { color: #f4f4f5; font-size: 13px; max-height: 32vh; margin: 0 0 10px; border-color: #8a3a3a; }
+#mopts { display: flex; flex-wrap: wrap; gap: 10px; max-height: 32vh; overflow-y: auto; }
+#mopts .btn { flex: 1 1 130px; padding: 8px 14px; letter-spacing: .04em; }
+#mopts.list .btn { flex-basis: 100%; text-align: left; text-transform: none; font-size: 14px; }
+#mopts small { display: block; }
 #rtext { flex: 1; height: 50px; min-height: 50px; margin: 0; padding: 12px; line-height: 24px; font-family: 'Space Mono', monospace; resize: none; }
 #rtext:focus { outline: 1px solid #f97316; }
 #rnote { color: #f4f4f5; font-size: 13px; }

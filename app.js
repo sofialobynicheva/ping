@@ -155,6 +155,15 @@ async function ask(path, body, ms = 7000) {
   } finally { clearTimeout(timer); }
 }
 let asking = false;
+// Tapping a notification lands on that agent, ready to answer.
+async function openTapped() {
+  const session = await Store.takeOpen();
+  mac = (await Store.link()) || null;
+  if (!session || session.length !== 36 || !mac) return;
+  const p = (await Store.all()).find((x) => x.session === session), a = crewNow.find((x) => x.id && session.startsWith(x.id));
+  openAgent(a || { id: session.slice(0, 8), name: p ? p.project : 'Claude', doing: '' });
+  await Store.seeSession(session);
+}
 async function refresh() {
   if (asking || document.hidden) return;
   asking = true;
@@ -168,10 +177,11 @@ async function refresh() {
   if (!busy) await render();
 }
 // One agent: its whole conversation, updating live, with a reply box.
-const SAY = { wait: 'Needs you. Answer this one on your Mac.', busy: 'Working. You can reply when it stops.', shell: 'Background task running. You can reply.', idle: 'Waiting for you. You can reply.' };
+const SAY = { wait: 'Needs you.', busy: 'Working. You can reply when it stops.', shell: 'Background task running. You can reply.', idle: 'Waiting for you. You can reply.' };
 function openAgent(a) {
   if (!target || target.id !== a.id) $('rtext').value = '';
-  target = { id: a.id, retry: null, n: 80, seen: '', first: true };
+  $('menu').hidden = true; $('write').hidden = false;
+  target = { id: a.id, retry: null, menu: '', n: 80, seen: '', first: true };
   $('rname').textContent = a.name; $('rstate').textContent = 'Loading...'; $('rnote').textContent = ''; $('log').replaceChildren(); $('older').hidden = true;
   go('reply'); grow(); fit(); readLog();
 }
@@ -182,6 +192,29 @@ function line(m) {
   d.append(s, Object.assign(document.createElement('pre'), { textContent: [m.n + (m.d ? ': ' + m.d : ''), m.o === undefined ? 'Still running, or no result.' : m.o].filter(Boolean).join('\n\n') }));
   return d;
 }
+// A permission prompt or question, answered with buttons instead of text.
+function drawMenu(t, d) {
+  const m = d.menu, key = m ? m.key : '';
+  $('menu').hidden = !m; $('write').hidden = d.s === 'wait';
+  if (t.menu === key) return;
+  t.menu = key;
+  if (!m) return;
+  $('rnote').textContent = ''; $('mtext').textContent = m.text; $('mopts').className = m.permission ? '' : 'list';
+  $('mopts').replaceChildren(...m.options.map((o) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: o.label });
+    if (o.more) b.append(Object.assign(document.createElement('small'), { textContent: o.more }));
+    b.onclick = async () => {
+      const all = [...$('mopts').children], id = crypto.randomUUID();
+      all.forEach((x) => { x.disabled = true; }); $('rnote').textContent = 'Sending...';
+      let note;
+      try { const r = await ask('/choose', { id, session: t.id, key, n: o.n }, 15000); note = r.ok ? `${o.label}: done.` : r.error || 'That did not work.'; if (r.ok) { await Store.seeSession(t.id); refresh(); } }
+      catch { note = "Can't reach your Mac, so I don't know if that went through. Check before trying again."; }
+      if (t !== target) return;
+      all.forEach((x) => { x.disabled = false; }); await readLog(); $('rnote').textContent = note;
+    };
+    return b;
+  }));
+}
 async function readLog() {
   const t = target;
   if (!t || t.loading || $('reply').hidden || document.hidden) return;
@@ -190,8 +223,9 @@ async function readLog() {
     const d = await ask(`/log?id=${t.id}&n=${t.n}`, null, 12000);
     if (t !== target) return;
     if (!Array.isArray(d.log)) { $('rstate').textContent = d.error || 'That did not work.'; return; }
+    drawMenu(t, d);
     const can = d.r && (d.s === 'idle' || d.s === 'shell');
-    $('rstate').textContent = d.r ? SAY[d.s] || SAY.idle : 'Read only: this one is not running in tmux.';
+    $('rstate').textContent = d.r ? (d.s === 'wait' && !d.menu ? "Needs you, but I can't show all of this prompt here. Answer it on your Mac." : SAY[d.s] || SAY.idle) : 'Read only: this one is not running in tmux.';
     $('box').hidden = !d.r; $('send').disabled = t.sending || !can;
     const now = JSON.stringify(d.log);
     if (now !== t.seen) {
@@ -237,7 +271,7 @@ $('pair').addEventListener('click', () => {
   if (!installed || !canPush || Notification.permission !== 'granted') { $('note').textContent = 'Turn on pings first, from the main screen.'; return; }
   copyCode((s) => { $('note').textContent = s; });
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); refresh(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { render().then(openTapped).then(refresh); readLog(); } });
 setInterval(refresh, 10000);
 setInterval(() => { if (!document.hidden && !busy && paired) render(); }, 60000);
 if ('serviceWorker' in navigator) {
@@ -245,6 +279,6 @@ if ('serviceWorker' in navigator) {
   const had = navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !$('rtext').value) location.reload(); });
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {});
-  navigator.serviceWorker.addEventListener('message', () => render().then(refresh));
+  navigator.serviceWorker.addEventListener('message', () => render().then(openTapped).then(refresh));
 }
-render().then(refresh);
+render().then(openTapped).then(refresh);
