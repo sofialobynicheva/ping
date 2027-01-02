@@ -220,5 +220,6 @@ body { background: #080809; }
 /* Chat: who it is at the top, what you can do along the bottom. */
 #reply header { display: flex; align-items: center; gap: 12px; padding: 4px 0 8px !important; } #reply header > div { min-width: 0; } #out { margin: 0 -8px 0 -14px; }
 #reply h2, body.keys #reply h2 { padding: 0; font-size: 15px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } #rstate.wait { color: #ffb488; }
-#tools { gap: 0; padding: 0; margin: 12px -20px 0 -21px; border-top: 1px solid #26262b; } #box { padding-bottom: max(4px, calc(env(safe-area-inset-bottom) - 14px)); } body.keys #tools { display: none; }
-#tools button, #tools #halt { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 58px; padding: 0; border-radius: 0; background: none; color: #b0b0b8; font-size: 11.5px; letter-spacing: 0; } #tools button { border-left: 1px solid #26262b; } #tools button::after { display: none; } #tools svg { width: 19px; height: 19px; }
+/* Under the name. Its room is kept while the chat loads, so nothing jumps. */
+#tools { flex: none; gap: 4px; padding: 0; margin: 0 -8px 2px; } #tools[hidden] { display: flex !important; visibility: hidden; }
+#tools button, #tools #halt { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 8px; border-radius: 0; background: none; color: #b0b0b8; font-size: 12px; letter-spacing: 0; } #tools button::after { display: none; } #tools button:active { color: #fff; } #tools svg { width: 17px; height: 17px; flex: none; }

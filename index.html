@@ -37,6 +37,7 @@
 
 <main id="reply" hidden>
   <header><button id="out" class="icon" type="button" aria-label="Back to agents"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></button><span id="rbot"></span><div><h2 id="rname"></h2><p id="rstate" role="status"></p></div></header>
+  <div id="tools"><button id="halt" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg>Stop</button><button id="diffs" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10M7 9h10M7 19h10"/></svg>Changes</button><button id="hide" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c5-7 13-7 18 0-5 7-13 7-18 0zM4 20L20 4"/></svg><span>Hide</span></button><button id="end" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>Close</button></div>
   <div id="log"></div>
   <form id="box">
     <p id="rnote" role="status"></p>
@@ -44,7 +45,6 @@
     <section id="sure" hidden><p></p><div class="two"><button id="yes" class="btn" type="button">Close it</button><button id="no" class="btn" type="button">Keep it</button></div></section>
     <div class="shots" id="rshots"></div>
     <div id="write"><label class="pick" aria-label="Add photos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><input id="rpick" type="file" accept="image/*" multiple></label><div id="pill"><textarea id="rtext" rows="1" maxlength="2000" placeholder="Message" aria-label="Your message"></textarea><button id="send" type="submit" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div></div>
-    <div id="tools"><button id="halt" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg>Stop</button><button id="diffs" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10M7 9h10M7 19h10"/></svg>Changes</button><button id="hide" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c5-7 13-7 18 0-5 7-13 7-18 0zM4 20L20 4"/></svg><span>Hide</span></button><button id="end" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>Close</button></div>
   </form>
 </main>
 
