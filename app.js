@@ -81,7 +81,7 @@ function show(title, project, text, button, count, steps) {
 const ago = (at) => { const m = Math.max(0, Math.round((Date.now() - at) / 60000)); return m < 1 ? 'now' : m < 60 ? m + ' min' : m < 1440 ? Math.round(m / 60) + ' hr' : new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
 async function render() {
   const list = await Store.all(), crew = await Store.agents();
-  mac = (await Store.link()) || null; crewNow = crew ? crew.list : [];
+  mac = (await Store.link()) || null; crewNow = crew ? crew.list : []; hiddenNow = await Store.hidden();
   paired = !!crew; step = null; setup = true;
   if (!installed) {
     scene = { agent: 'claude', mark: 'permission' };
@@ -108,21 +108,35 @@ const pix = (agent) => {
   const art = ART[agent], d = art.rows.map((r, y) => [...r].map((c, x) => (c === '#' ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('');
   return `<svg viewBox="0 0 16 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="${art.color}" d="${d}"/></svg>`;
 };
+let hiddenNow = [], unfolded = false;
+const isHidden = (id) => hiddenNow.includes(id.slice(0, 8));
 function team(crew) {
-  const list = crew ? crew.list : [], n = list.filter((a) => a.status === 'busy').length, by = new Map();
+  const all = crew ? crew.list : [], list = all.filter((a) => !isHidden(a.id)), away = all.filter((a) => isHidden(a.id)), n = list.filter((a) => a.status === 'busy').length, by = new Map();
   $('working').textContent = `${n} working`;
-  $('asof').textContent = live ? (list.length ? '' : 'No agents are running.') : mac ? `Can't reach your Mac. Is Tailscale on? Last seen ${ago(crew.at) === 'now' ? 'just now' : ago(crew.at) + ' ago'}.` : crew ? `As of ${ago(crew.at) === 'now' ? 'just now' : ago(crew.at) + ' ago'}. Updates with each ping.` : 'Your agents show up here after the first ping.';
+  $('asof').textContent = live ? (list.length ? '' : away.length ? 'All your agents are hidden.' : 'No agents are running.') : mac ? `Can't reach your Mac. Is Tailscale on? Last seen ${ago(crew.at) === 'now' ? 'just now' : ago(crew.at) + ' ago'}.` : crew ? `As of ${ago(crew.at) === 'now' ? 'just now' : ago(crew.at) + ' ago'}. Updates with each ping.` : 'Your agents show up here after the first ping.';
   $('asof').hidden = !$('asof').textContent; $('new').hidden = !mac;
   list.forEach((a) => { const k = a.agent + ' ' + a.project; by.set(k, [...(by.get(k) || []), a]); });
   $('crew').replaceChildren(...[...by].flatMap(([, as]) => {
     const h = document.createElement('h3'); h.innerHTML = pix(as[0].agent) + '<span></span>'; h.lastChild.textContent = as[0].project;
-    return [h, ...as.map((a) => {
-      const e = document.createElement('div'); e.className = 'a ' + a.status; e.innerHTML = '<strong><span></span><i></i></strong><p></p>';
-      e.querySelector('span').textContent = a.name; e.querySelector('i').textContent = { busy: 'Working', wait: 'Needs you', shell: 'Background', idle: 'Idle' }[a.status]; e.querySelector('p').textContent = a.doing;
-      if (mac) { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: a.name }); e.querySelector('span').replaceChildren(b); e.onclick = () => openAgent(a); }
-      return e;
-    })];
-  }));
+    return [h, ...as.map(agentRow)];
+  }), ...(away.length ? hiddenRows(away) : []));
+}
+function agentRow(a) {
+  const e = document.createElement('div'); e.className = 'a ' + a.status; e.innerHTML = '<strong><span></span><i></i></strong><p></p>';
+  e.querySelector('span').textContent = a.name; e.querySelector('i').textContent = { busy: 'Working', wait: 'Needs you', shell: 'Background', idle: 'Idle' }[a.status]; e.querySelector('p').textContent = a.doing;
+  if (mac) { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: a.name }); e.querySelector('span').replaceChildren(b); e.onclick = () => openAgent(a); }
+  return e;
+}
+// Folded away at the bottom: the agents hidden on this phone, each with a way back.
+function hiddenRows(away) {
+  const fold = Object.assign(document.createElement('button'), { id: 'away', type: 'button', textContent: `Hidden (${away.length})` });
+  fold.setAttribute('aria-expanded', unfolded); fold.onclick = () => { unfolded = !unfolded; render(); };
+  return [fold, ...(unfolded ? away.map((a) => {
+    const e = agentRow(a), b = Object.assign(document.createElement('button'), { type: 'button', className: 'show', textContent: 'Show', ariaLabel: `Show ${a.name} in the list` });
+    b.onclick = async (ev) => { ev.stopPropagation(); await Store.setHidden(a.id, false); await render(); };
+    e.querySelector('i').replaceWith(b);
+    return e;
+  }) : [])];
 }
 function row(p) {
   const a = document.createElement('article');
@@ -293,7 +307,7 @@ async function readLog() {
     if (!Array.isArray(d.log)) { $('rstate').textContent = d.error || 'That did not work.'; return; }
     drawMenu(t, d); if (d.n) $('rname').textContent = d.n;
     const can = d.r && (d.s === 'idle' || d.s === 'shell');
-    t.status = d.s; $('tools').hidden = false; $('halt').hidden = d.s !== 'busy' || !d.r; $('end').hidden = !d.r;
+    t.status = d.s; $('tools').hidden = false; $('halt').hidden = d.s !== 'busy' || !d.r; $('end').hidden = !d.r; $('hide').hidden = d.s === 'wait' || d.s === 'ended'; $('hide').textContent = isHidden(t.id) ? 'Show' : 'Hide';
     $('rstate').textContent = d.s === 'ended' ? SAY.ended : d.r ? (d.s === 'wait' && !d.menu ? "Needs you, but I can't show all of this prompt here. Answer it on your Mac." : SAY[d.s] || SAY.idle) : 'Read only: this one is not running in tmux.';
     $('box').hidden = !d.r; $('send').disabled = t.sending || !can; ready();
     // Keep what was loaded before this page, unless so much happened in between that there's a gap.
@@ -353,6 +367,13 @@ async function act(path, wait, ms) {
   return !!d.ok && t === target;
 }
 $('halt').addEventListener('click', async () => { $('halt').disabled = true; await act('/stop', 'Stopping...', 15000); $('halt').disabled = false; });
+// Hiding only changes this phone's list. The agent keeps running.
+$('hide').addEventListener('click', async () => {
+  const t = target, on = !isHidden(t.id);
+  await Store.setHidden(t.id, on); await render();
+  if (t !== target) return;
+  if (on) { target = null; go('agents'); } else { $('hide').textContent = 'Hide'; $('rnote').textContent = 'Back in your list.'; }
+});
 const sure = (on) => { $('sure').hidden = !on; $('write').hidden = on || (target && target.status === 'wait'); };
 $('end').addEventListener('click', () => {
   $('sure').firstChild.textContent = `Close ${$('rname').textContent}?${target.status === 'busy' ? " It's still working." : target.status === 'shell' ? ' Its background task stops too.' : ''} You can resume the conversation later on your Mac.`;

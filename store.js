@@ -34,7 +34,15 @@ const Store = (() => {
     });
   }
   const agents = () => kv('readonly', (s) => s.get('agents'));
-  const setAgents = (at, list) => kv('readwrite', (s) => s.put({ at, list }, 'agents'));
+  // Agents hidden on this phone keep running. One that needs you stops being hidden, so its prompt can't be missed.
+  const hidden = async () => (await kv('readonly', (s) => s.get('hidden'))) || [];
+  const changeHidden = (s, fn) => { const q = s.get('hidden'); q.onsuccess = () => s.put(fn(q.result || []).slice(-200), 'hidden'); return q; };
+  const setHidden = (id, on) => kv('readwrite', (s) => changeHidden(s, (ids) => [...ids.filter((x) => x !== id.slice(0, 8)), ...(on ? [id.slice(0, 8)] : [])]));
+  const setAgents = (at, list) => kv('readwrite', (s) => {
+    const stuck = list.filter((a) => a.status === 'wait').map((a) => a.id.slice(0, 8));
+    if (stuck.length) changeHidden(s, (ids) => ids.filter((x) => !stuck.includes(x)));
+    return s.put({ at, list }, 'agents');
+  });
   const cleanAgents = (l) => (Array.isArray(l) ? l : []).slice(0, 40).map((a) => ({
     project: String(a.p || '').slice(0, 40), name: String(a.n || '').slice(0, 60), doing: String(a.d || '').slice(0, 90),
     agent: a.g === 'antigravity' ? a.g : 'claude', id: String(a.id || '').slice(0, 36), canReply: !!a.r, status: ['busy', 'wait', 'shell'].includes(a.s) ? a.s : 'idle'
@@ -69,5 +77,5 @@ const Store = (() => {
     agent: NAME[d.agent] ? d.agent : 'claude', kind: VERB[d.kind] ? d.kind : 'question',
     project: String(d.project || '').slice(0, 110), text: String(d.text || '').slice(0, 300)
   });
-  return { all, add, agents, setAgents, cleanAgents, link, setLink, setOpen, tapped, settle, seeSession, seeAll, clear, badge, clean, VERB, NAME };
+  return { all, add, agents, setAgents, hidden, setHidden, cleanAgents, link, setLink, setOpen, tapped, settle, seeSession, seeAll, clear, badge, clean, VERB, NAME };
 })();
