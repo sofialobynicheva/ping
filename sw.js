@@ -1,5 +1,5 @@
 importScripts('store.js');
-const CACHE = 'ping-v23';
+const CACHE = 'ping-v24';
 const SHELL = ['./', 'store.js', 'config.js', 'md.js', 'crew.js', 'app.js', 'style.css', 'michroma.woff2', 'space-mono.woff2', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
@@ -22,7 +22,7 @@ self.addEventListener('push', (e) => {
   try { d = e.data.json(); } catch { /* still show something: iOS requires it */ }
   const p = Store.clean(d);
   e.waitUntil((async () => {
-    try { await Store.add(p); await Store.setAgents(p.at, Store.cleanAgents(d.agents)); await Store.setLink(d.link); await Store.badge(); } catch { /* the alert matters most */ }
+    try { await Store.add(p); await Store.setAgents(p.at, Store.cleanAgents(d.agents), !!d.cut); await Store.setLink(d.link); await Store.badge(); } catch { /* the alert matters most */ }
     await self.registration.showNotification((p.agent === 'antigravity' ? 'Antigravity: ' : '') + (p.project || `${Store.NAME[p.agent]} ${Store.VERB[p.kind]}`), {
       body: (p.kind === 'done' ? 'Done. ' : '') + p.text, tag: p.session, icon: 'icon-512.png', data: { session: p.session }
     });

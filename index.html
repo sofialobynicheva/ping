@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<nav><button id="brand" type="button" aria-label="Swarm, all agents"><span class="sq"></span><b>SWARM</b></button><button class="tab icon" data-to="history" type="button" aria-label="History"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l4 2M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/></svg></button><button id="new" class="icon" type="button" aria-label="New agent" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button></nav>
+<nav><button id="brand" type="button" aria-label="Swarm, all agents"><span class="sq"></span><b>SWARM</b></button><button id="find" class="icon" type="button" aria-label="Search agents" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L21 21"/></svg></button><button class="tab icon" data-to="history" type="button" aria-label="History"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l4 2M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/></svg></button><button id="new" class="icon" type="button" aria-label="New agent" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button></nav>
 
 <main id="now">
   <canvas id="cv" role="img" aria-label="Claude and Antigravity holding hands"></canvas>
@@ -31,7 +31,8 @@
 
 <main id="agents" hidden>
   <h2 id="working" class="said"></h2>
-  <p id="asof"></p>
+  <input id="seek" type="search" maxlength="80" placeholder="Name, or something it said" aria-label="Search agents" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" hidden>
+  <p id="asof" role="status"></p>
   <div id="crew"></div>
 </main>
 
@@ -40,9 +41,11 @@
   <div id="tools"><button id="halt" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg>Stop</button><button id="diffs" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10M7 9h10M7 19h10"/></svg>Changes</button><button id="hide" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c5-7 13-7 18 0-5 7-13 7-18 0zM4 20L20 4"/></svg><span>Hide</span></button><button id="end" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>Close</button></div>
   <div id="log"></div>
   <form id="box">
+    <button id="next" type="button" hidden><span></span><i></i></button>
     <p id="rnote" role="status"></p>
     <section id="menu" hidden><pre id="mtext" tabindex="0"></pre><div id="mopts"></div></section>
     <section id="sure" hidden><p></p><div class="two"><button id="yes" class="btn" type="button">Close it</button><button id="no" class="btn" type="button">Keep it</button></div></section>
+    <section id="kept" hidden><p><b></b><span></span></p><button id="unkeep" type="button">Take back</button></section>
     <div class="shots" id="rshots"></div>
     <div id="write"><label class="pick" aria-label="Add photos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><input id="rpick" type="file" accept="image/*" multiple></label><div id="pill"><textarea id="rtext" rows="1" maxlength="2000" placeholder="Message" aria-label="Your message"></textarea><button id="send" type="submit" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div></div>
   </form>
@@ -69,6 +72,14 @@
     <button id="launch" class="btn" type="submit" disabled>Start</button>
     <p id="fnote" role="status"></p>
   </form>
+</main>
+
+<main id="tidy" hidden>
+  <h2>Clean up</h2>
+  <p>Idle for over a day. You can resume any of them later on your Mac.</p>
+  <div id="olds"></div>
+  <div class="row"><button id="sweep" class="btn" type="button"></button></div>
+  <p id="tnote" role="status"></p>
 </main>
 
 <main id="history" hidden>

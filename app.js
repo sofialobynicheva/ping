@@ -113,8 +113,10 @@ const isHidden = (id) => hiddenNow.includes(id.slice(0, 8));
 function team(crew) {
   const all = crew ? crew.list : [], list = all.filter((a) => !isHidden(a.id)), away = all.filter((a) => isHidden(a.id)), n = list.filter((a) => a.status === 'busy').length, by = new Map();
   $('working').textContent = `${n} working`;
-  $('asof').textContent = live ? (list.length ? '' : away.length ? 'All your agents are hidden.' : 'No agents are running.') : mac ? `Can't reach your Mac. Is Tailscale on? Last seen ${ago(crew.at) === 'now' ? 'just now' : ago(crew.at) + ' ago'}.` : crew ? `As of ${ago(crew.at) === 'now' ? 'just now' : ago(crew.at) + ' ago'}. Updates with each ping.` : 'Your agents show up here after the first ping.';
-  $('asof').hidden = !$('asof').textContent; $('new').hidden = !mac;
+  $('asof').textContent = live ? (list.length ? '' : away.length ? 'All your agents are hidden.' : 'No agents are running.') : mac ? `${trouble || 'Connecting to your Mac.'} Last seen ${ago(crew.at) === 'now' ? 'just now' : ago(crew.at) + ' ago'}.` : crew ? `As of ${ago(crew.at) === 'now' ? 'just now' : ago(crew.at) + ' ago'}. Updates with each ping.` : 'Your agents show up here after the first ping.';
+  $('asof').hidden = !$('asof').textContent; $('new').hidden = $('find').hidden = !mac;
+  const old = stale();
+  if (query.length > 1) { $('crew').replaceChildren(...results(all)); return; }
   // One section per project: whoever needs you, then the ones at work. Its idle ones open from the heading.
   list.forEach((a) => by.set(a.project, [...(by.get(a.project) || []), a]));
   const rank = (as) => (as.some((a) => a.status === 'wait') ? 0 : as.some((a) => a.status !== 'idle') ? 1 : 2), quiet = list.every((a) => a.status === 'idle');
@@ -128,9 +130,65 @@ function team(crew) {
       h.replaceChildren(b);
     }
     return s;
-  }), ...(away.length ? hiddenRows(away) : []));
+  }), ...(away.length ? hiddenRows(away) : []), ...(live && old.length ? [oldButton(old.length)] : []));
 }
 const idleOpen = new Map();
+// ---- finding an agent
+let query = '', found = { q: '', list: [] }, seekTimer = 0;
+function results(all) {
+  const q = query.toLowerCase(), said = found.q === query ? found.list : null;
+  const hits = all.map((a) => ({ a, named: `${a.name} ${a.project}`.toLowerCase().includes(q), hit: said && said.find((f) => a.id.startsWith(f.id)) })).filter((x) => x.named || x.hit).sort((x, y) => y.named - x.named);
+  if (!hits.length) return [Object.assign(document.createElement('p'), { className: 'none', textContent: said ? 'Nothing found.' : 'Searching...' })];
+  return hits.map(({ a, hit }) => {
+    const e = agentRow(a), p = e.querySelector('p'), text = (hit && hit.hit) || a.project, i = text.toLowerCase().indexOf(q);
+    p.textContent = text;
+    if (i >= 0 && hit && hit.hit) p.replaceChildren(text.slice(0, i), Object.assign(document.createElement('mark'), { textContent: text.slice(i, i + q.length) }), text.slice(i + q.length));
+    return e;
+  });
+}
+function seek(on) {
+  $('seek').hidden = !on; $('find').setAttribute('aria-expanded', on);
+  if (on) $('seek').focus(); else { $('seek').value = query = ''; render(); }
+}
+$('find').addEventListener('click', () => { const away = $('agents').hidden; if (away) go('agents'); seek(away || $('seek').hidden); });
+$('seek').addEventListener('input', () => {
+  query = $('seek').value.trim().replace(/\s+/g, ' '); clearTimeout(seekTimer); render();
+  const q = query;
+  if (q.length > 1) seekTimer = setTimeout(async () => {
+    let list = [];
+    try { list = (await ask('/search?q=' + encodeURIComponent(q), null, 15000)).found || []; } catch { /* names still work */ }
+    if (q === query) { found = { q, list }; render(); }
+  }, 350);
+});
+// ---- closing agents nobody has used for a day
+const stale = () => crewNow.filter((a) => a.status === 'idle' && a.canReply && a.since && Date.now() - a.since > 86400000);
+const oldButton = (n) => Object.assign(document.createElement('button'), { id: 'stale', type: 'button', textContent: `Clean up ${n} idle for over a day`, onclick: tidy });
+function tidy() {
+  $('tnote').textContent = '';
+  $('olds').replaceChildren(...stale().sort((a, b) => a.project.localeCompare(b.project) || a.since - b.since).map((a) => {
+    const e = document.createElement('label'); e.className = 'old'; e.innerHTML = '<input type="checkbox"><span><strong></strong><small></small></span>';
+    // A CEO runs a team, so it's only closed if you pick it yourself.
+    const c = e.querySelector('input'); c.checked = !/\bceo\b/i.test(a.name.replace(/[-_]/g, ' ')); c.value = a.id; c.onchange = sweepText;
+    e.querySelector('strong').textContent = Crew.short(a); e.querySelector('small').textContent = `${a.project}, idle since ${new Date(a.since).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+    return e;
+  }));
+  sweepText(); go('tidy'); scrollTo(0, 0);
+}
+const picked = () => [...document.querySelectorAll('#olds input:checked')];
+function sweepText() { const n = picked().length; $('sweep').textContent = `Close ${n}`; $('sweep').disabled = !n; }
+$('sweep').addEventListener('click', async () => {
+  const list = picked(); let closed = 0, left = '', lost = false;
+  document.querySelectorAll('#olds input').forEach((c) => { c.disabled = true; }); $('sweep').disabled = true;
+  for (const c of list) {
+    $('tnote').textContent = `Closing ${closed + 1} of ${list.length}...`;
+    try { const d = await ask('/close', { id: crypto.randomUUID(), session: c.value, old: true }, 20000); if (d.ok) { closed++; c.closest('label').remove(); } else left = d.error || 'That did not work.'; }
+    catch (e) { left = await why(e); lost = true; break; }
+  }
+  document.querySelectorAll('#olds input').forEach((c) => { c.disabled = false; }); sweepText();
+  $('tnote').textContent = `Closed ${closed}.` + (left ? ` ${list.length - closed} still open: ${left}` : '');
+  if (!lost) await refresh();
+  if (!left && !$('tidy').hidden) go('agents');
+});
 const STATE = { busy: 'Working', wait: 'Needs you', shell: 'Background', idle: 'Idle' };
 function tile(a, i) {
   const e = Object.assign(document.createElement('button'), { type: 'button', className: 't ' + a.status, disabled: !mac, title: a.name });
@@ -172,7 +230,7 @@ $('go').addEventListener('click', async () => {
 const tabs = [...document.querySelectorAll('.tab')];
 // Having looked through History counts as having seen what's in it, which clears the number on the icon.
 const looked = () => { if (!$('history').hidden) Store.seeAll().then(() => { Store.badge(); render(); }); };
-const go = (to) => { if (to !== 'history') looked(); ['now', 'agents', 'reply', 'diff', 'fresh', 'history'].forEach((id) => { $(id).hidden = id !== to; }); tabs.forEach((b) => b.setAttribute('aria-pressed', b.dataset.to === to)); $('note').textContent = ''; document.body.classList.toggle('chat', to === 'reply'); if (to !== 'reply') $('rtext').blur(); scrollTo(0, 0); wake(); };
+const go = (to) => { if (to !== 'history') looked(); ['now', 'agents', 'reply', 'diff', 'fresh', 'tidy', 'history'].forEach((id) => { $(id).hidden = id !== to; }); tabs.forEach((b) => b.setAttribute('aria-pressed', b.dataset.to === to)); $('note').textContent = ''; document.body.classList.toggle('chat', to === 'reply'); if (to !== 'reply') $('rtext').blur(); scrollTo(0, 0); wake(); };
 // Follow the visible area as the keyboard opens and closes.
 const vv = window.visualViewport;
 function fit() {
@@ -208,6 +266,15 @@ async function ask(path, body, ms = 7000) {
   } finally { clearTimeout(timer); }
 }
 // What this phone says about its screen, for fixing layouts that only go wrong on the real thing.
+// Why the Mac didn't answer, as far as the phone can tell.
+let trouble = '';
+async function why(e) {
+  if (navigator.onLine === false) return 'Your phone is offline.';
+  if (e && e.name === 'AbortError') return "Your Mac isn't answering. It may be asleep or offline.";
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 4000);
+  try { await fetch(mac.url + '/', { mode: 'no-cors', cache: 'no-store', signal: stop.signal }); return "Your Mac is on, but Swarm isn't answering there. It restarts by itself, so give it a minute."; }
+  catch (x) { return x.name === 'AbortError' ? "Your Mac isn't answering. It may be asleep or offline." : "Can't find your Mac. Is Tailscale on, on this phone?"; } finally { clearTimeout(timer); }
+}
 const shape = () => { const b = (id) => Math.round($(id).getBoundingClientRect().bottom), p = getComputedStyle(document.body); return [screen.height, innerHeight, Math.round(vv ? vv.height : 0), Math.round(vv ? vv.offsetTop : 0), document.documentElement.clientHeight, Math.round(document.body.getBoundingClientRect().bottom), b('write'), b('box'), parseInt(p.paddingTop), document.body.classList.contains('keys') ? 1 : 0].join('.'); };
 let asking = false;
 // Tapping a notification lands in that agent's chat, ready to answer.
@@ -236,18 +303,58 @@ async function refresh() {
     if (!mac) return;
     const d = await ask('/status'), list = Store.cleanAgents(d.agents);
     if (!Array.isArray(d.agents)) throw new Error(d.error);
-    live = true; await Store.setAgents(d.at, list); await Store.settle(d.at, list);
-  } catch { live = false; } finally { asking = false; }
+    live = true; trouble = ''; await Store.setAgents(d.at, list); await Store.settle(d.at, list);
+  } catch (e) { live = false; if (mac) trouble = await why(e); } finally { asking = false; }
   if (!busy) await render();
+  drawNext();
 }
+// What you've typed but not sent, for each agent. An answer to a question is kept apart from a message.
+// "r" is the id of a try that may have arrived, reused so the Mac never types a message twice.
+let drafts = {};
+try { drafts = JSON.parse(localStorage.getItem('drafts')) || {}; } catch { /* start empty */ }
+const pics = new Map(), slot = (t) => t.id.slice(0, 8) + (t.own ? '?' : '');
+const keepDrafts = () => { try { localStorage.setItem('drafts', JSON.stringify(Object.fromEntries(Object.entries(drafts).slice(-60)))); } catch { /* only kept until the app closes */ } };
+function saveDraft(retry) {
+  if (!target) return;
+  const k = slot(target), t = $('rtext').value; delete drafts[k];
+  if (t || retry) drafts[k] = { t, r: retry || '' };
+  if (shots.r.length) pics.set(k, shots.r); else pics.delete(k);
+  keepDrafts();
+}
+function loadDraft() { const k = slot(target); $('rtext').value = (drafts[k] || {}).t || ''; shots.r = pics.get(k) || []; drawShots('r'); }
+function dropDraft(k, text) { if (!drafts[k] || drafts[k].t.trim() === text) { delete drafts[k]; pics.delete(k); keepDrafts(); if (target && slot(target) === k) { loadDraft(); grow(); } } }
+// Whoever else needs you, longest waiting first.
+function drawNext() {
+  const list = live && target ? crewNow.filter((a) => a.status === 'wait' && !target.id.startsWith(a.id.slice(0, 8))).sort((a, b) => a.since - b.since) : [], b = $('next');
+  b.hidden = !list.length;
+  if (!list.length) return;
+  b.firstChild.textContent = `Next: ${Crew.short(list[0], true)}`; b.lastChild.textContent = list.length > 1 ? `${list.length} need you` : 'Needs you'; b.onclick = () => openAgent(list[0]);
+}
+// A message that goes out when the agent stops.
+function drawKept(k) {
+  $('kept').hidden = !k;
+  if (k) { $('kept').querySelector('b').textContent = k.why ? `Not sent yet: ${k.why}` : 'Sends when it stops'; $('kept').querySelector('span').textContent = k.text || `${k.photos} photo${k.photos > 1 ? 's' : ''}`; }
+}
+$('unkeep').addEventListener('click', async () => {
+  const t = target; $('unkeep').disabled = true;
+  try {
+    const d = await ask('/unkeep', { id: crypto.randomUUID(), session: t.id }, 15000);
+    if (d.ok) {
+      const k = t.id.slice(0, 8), had = drafts[k] || { t: '' };
+      drafts[k] = { t: [d.text, had.t].filter(Boolean).join('\n\n'), r: '' }; pics.set(k, [...d.photos.map((name) => ({ name, url: '' })), ...(pics.get(k) || [])].slice(0, 4)); keepDrafts();
+      if (t === target) { drawKept(null); loadDraft(); grow(); $('rnote').textContent = ''; }
+    } else if (t === target) $('rnote').textContent = d.error;
+  } catch (e) { const said = await why(e); if (t === target) $('rnote').textContent = said; }
+  $('unkeep').disabled = false; readLog();
+});
 // One agent: its whole conversation, updating live, with a reply box.
 const SAY = { wait: 'Needs you', busy: 'Working', shell: 'Background task running', idle: 'Idle', ended: 'Ended' };
 const face = (t, status, agent) => { const key = status + agent + t.name; if (t.face !== key) { t.face = key; $('rbot').innerHTML = Crew.draw({ name: t.name, agent, status }); $('rbot').className = $('rstate').className = status; } };
 function openAgent(a, said) {
-  if (!target || target.id !== a.id) { $('rtext').value = ''; shots.r = []; drawShots('r'); }
-  $('sure').hidden = true; $('tools').hidden = true;
+  $('sure').hidden = true; $('tools').hidden = true; $('box').classList.remove('sending');
   $('menu').hidden = true; $('write').hidden = false;
-  target = { id: a.id, name: a.name, retry: null, menu: '', items: [], more: false, first: true };
+  target = { id: a.id, name: a.name, own: false, menu: '', items: [], more: false, first: true };
+  $('kept').hidden = true; loadDraft(); drawNext();
   face(target, a.status || 'idle', a.agent || 'claude');
   $('rname').textContent = a.project ? Crew.short(a, true) : a.name; $('rstate').textContent = 'Loading...'; $('rnote').textContent = ''; $('log').replaceChildren(...(said ? [line({ w: 'claude', t: said })] : []));
   go('reply'); grow(); fit(); readLog();
@@ -266,7 +373,10 @@ function line(m) {
 // A permission prompt or question, answered with buttons instead of text.
 function drawMenu(t, d) {
   const m = d.menu, key = m ? m.key : '';
-  $('menu').hidden = !m; $('write').hidden = !d.r || d.s === 'wait' || !$('sure').hidden; $('rshots').hidden = $('write').hidden;
+  // Words meant as a message never turn into an answer: each has its own draft.
+  const own = !!(m && m.own);
+  if (own !== t.own) { saveDraft((drafts[slot(t)] || {}).r); t.own = own; loadDraft(); grow(); }
+  $('menu').hidden = !m; $('write').hidden = !d.r || (d.s === 'wait' && !own) || !$('sure').hidden; $('rshots').hidden = $('write').hidden; $('write').classList.toggle('own', own);
   if (t.menu === key) return;
   t.menu = key;
   if (!m) return;
@@ -327,22 +437,22 @@ async function readLog() {
     if (t !== target) return;
     if (!Array.isArray(d.log)) { $('rstate').textContent = d.error || 'That did not work.'; return; }
     drawMenu(t, d); face(t, d.s === 'ended' ? 'idle' : d.s, d.g);
-    const can = d.r && (d.s === 'idle' || d.s === 'shell');
+    const can = d.r && (d.s === 'wait' ? t.own : d.s !== 'ended'); drawKept(d.kept);
     t.status = d.s; $('tools').hidden = false; $('halt').hidden = d.s !== 'busy' || !d.r; $('end').hidden = !d.r; $('hide').hidden = d.s === 'wait' || d.s === 'ended'; $('hide').lastChild.textContent = isHidden(t.id) ? 'Show' : 'Hide';
     $('rstate').textContent = d.s === 'ended' ? SAY.ended : d.r ? (d.s === 'wait' && !d.menu ? "Needs you, but I can't show all of this prompt here. Answer it on your Mac." : SAY[d.s] || SAY.idle) : 'Read only: this one is not running in tmux.';
-    $('rtext').placeholder = d.s === 'busy' ? 'Reply when it stops' : 'Message'; $('send').disabled = t.sending || !can; ready();
+    $('rtext').placeholder = t.own ? 'Or type your own answer' : d.s === 'busy' ? 'Sends when it stops' : 'Message'; $('send').disabled = t.sending || !can; ready();
     // Keep what was loaded before this page, unless so much happened in between that there's a gap.
     const from = d.log.length ? d.log[0].i : 0, joined = t.items.some((m) => m.i >= from), kept = joined ? t.items.filter((m) => m.i < from) : [];
     if (!kept.length) t.more = d.more;
     const page = $('log'), end = t.first || page.scrollHeight - page.scrollTop - page.clientHeight < 120;
     if (drawLog(t, [...kept, ...d.log]) && end) page.scrollTop = page.scrollHeight;
     t.first = false;
-  } catch { if (t === target) $('rstate').textContent = "Can't reach your Mac. Is Tailscale on?"; } finally { t.loading = false; }
+  } catch (e) { const said = await why(e); if (t === target) $('rstate').textContent = said; } finally { t.loading = false; }
 }
 setInterval(readLog, 3000);
 const grow = () => { const b = $('rtext'); b.style.height = '46px'; b.style.height = Math.max(46, Math.min(160, b.scrollHeight)) + 'px'; ready(); };
 const ready = () => $('send').classList.toggle('ready', !$('send').disabled && !!($('rtext').value.trim() || shots.r.length));
-$('rtext').addEventListener('input', () => { if (target) target.retry = null; grow(); });
+$('rtext').addEventListener('input', () => { saveDraft(); grow(); });
 // Photos: made smaller on the phone first, which also removes where they were taken.
 const shots = { r: [], f: [] };
 function drawShots(k) {
@@ -352,7 +462,7 @@ function drawShots(k) {
     return b;
   }));
 }
-function changed(k) { drawShots(k); if (k === 'r') { if (target) target.retry = null; ready(); fit(); } else { if (launch && !launch.busy) launch = null; canStart(); } }
+function changed(k) { drawShots(k); if (k === 'r') { saveDraft(); ready(); fit(); } else { if (launch && !launch.busy) launch = null; canStart(); } }
 async function shrink(file) {
   const url = URL.createObjectURL(file), img = new Image();
   try {
@@ -395,7 +505,7 @@ $('hide').addEventListener('click', async () => {
   if (t !== target) return;
   if (on) { target = null; go('agents'); } else { $('hide').lastChild.textContent = 'Hide'; $('rnote').textContent = 'Back in your list.'; }
 });
-const sure = (on) => { $('sure').hidden = !on; $('write').hidden = on || (target && target.status === 'wait'); };
+const sure = (on) => { $('sure').hidden = !on; $('write').hidden = on || (target && target.status === 'wait' && !target.own); };
 $('end').addEventListener('click', () => {
   $('sure').firstChild.textContent = `Close ${$('rname').textContent}?${target.status === 'busy' ? " It's still working." : target.status === 'shell' ? ' Its background task stops too.' : ''} You can resume the conversation later on your Mac.`;
   sure(true);
@@ -437,24 +547,24 @@ $('diffs').addEventListener('click', async () => {
       });
       return e;
     }));
-  } catch { $('dstate').textContent = "Can't reach your Mac. Is Tailscale on?"; }
+  } catch (e) { $('dstate').textContent = await why(e); }
 });
 $('back').addEventListener('click', () => { if (target) { go('reply'); fit(); readLog(); } else go('agents'); });
 $('box').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const text = $('rtext').value.trim(), to = target, pics = shots.r;
-  if ((!text && !pics.length) || !to || to.sending) return;
-  to.sending = true; $('send').disabled = true; $('box').classList.add('sending'); $('rnote').textContent = 'Sending...';
-  // The same id is reused when retrying, so the Mac never types a message twice.
-  to.retry = to.retry || crypto.randomUUID();
+  const text = $('rtext').value.trim(), to = target, photos = to && to.own ? [] : shots.r, k = to && slot(to), key = to && to.menu;
+  if ((!text && !photos.length) || !to || to.sending) return;
+  const path = to.own ? '/answer' : to.status === 'busy' ? '/keep' : '/reply', id = (drafts[k] || {}).r || crypto.randomUUID();
+  to.sending = true; $('send').disabled = true; $('box').classList.add('sending'); $('rnote').textContent = 'Sending...'; saveDraft(id);
   let note;
   try {
-    const photos = await upload(pics), d = await ask('/reply', { id: to.retry, session: to.id, text, photos }, 30000);
-    note = d.ok || d.error || 'That did not work.'; to.retry = null;
-    if (d.ok) { if (to === target) { $('rtext').value = ''; shots.r = []; drawShots('r'); grow(); } await Store.seeSession(to.id); refresh(); }
-  } catch { note = "Can't reach your Mac. Check that Tailscale is on, then tap Send again."; }
-  to.sending = false; $('box').classList.remove('sending');
-  if (to === target) { $('rnote').textContent = note; $('send').disabled = false; ready(); readLog(); }
+    const names = await upload(photos), d = await ask(path, { id, session: to.id, text, photos: names, key }, 30000);
+    note = d.ok || d.error || 'That did not work.';
+    if (d.ok) { dropDraft(k, text); await Store.seeSession(to.id); refresh(); } else if (drafts[k]) { drafts[k].r = ''; keepDrafts(); }
+    if (d.ok && path === '/keep') note = '';
+  } catch (e) { note = `${await why(e)} Tap Send again to check. It won't send twice.`; }
+  to.sending = false; if (to === target) $('box').classList.remove('sending');
+  if (to === target) { await readLog(); $('rnote').textContent = note; $('send').disabled = false; ready(); }
 });
 // Starting a new session on the Mac.
 let launch = null, helper = 'claude', places = [];
@@ -479,7 +589,7 @@ $('new').addEventListener('click', async () => {
     if (!Array.isArray(d.folders)) throw new Error(d.error);
     places = d.folders; drawPlaces();
     if (!d.folders.length) $('fnote').textContent = 'No projects yet. Open Claude Code in a folder on your Mac once, and it shows up here.';
-  } catch { $('fnote').textContent = "Can't reach your Mac. Is Tailscale on?"; }
+  } catch (e) { $('fnote').textContent = await why(e); }
   canStart();
 });
 ['task', 'where'].forEach((id) => $(id).addEventListener('input', () => { if (launch && !launch.busy) launch = null; trustNote(); canStart(); }));

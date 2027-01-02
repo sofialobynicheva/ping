@@ -223,3 +223,16 @@ body { background: #080809; }
 /* Under the name. Its room is kept while the chat loads, so nothing jumps. */
 #tools { flex: none; gap: 4px; padding: 0; margin: 0 -8px 2px; } #tools[hidden] { display: flex !important; visibility: hidden; }
 #tools button, #tools #halt { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 8px; border-radius: 0; background: none; color: #b0b0b8; font-size: 12px; letter-spacing: 0; } #tools button::after { display: none; } #tools button:active { color: #fff; } #tools svg { width: 17px; height: 17px; flex: none; }
+
+/* Search, clean up, whoever is next, and a message waiting its turn. */
+#find { margin-right: -14px; } #find[aria-expanded=true] { color: #fb923c; }
+#seek { appearance: none; -webkit-appearance: none; width: 100%; height: 46px; margin-top: 10px; padding: 0 18px; border: 0; border-radius: 23px; background: #1b1b1f; color: #f4f4f5; font: 16px 'Space Mono', monospace; outline: 0; } #seek:focus { box-shadow: 0 0 0 1px #4a4a53; } #seek::placeholder { color: #80808a; }
+#seek::-webkit-search-cancel-button { display: none; } .none { padding: 24px 0; } mark { background: none; color: #fff; }
+#stale { display: block; margin-top: 26px; padding: 0; color: #85858f; text-transform: none; letter-spacing: .04em; }
+.old { display: flex; align-items: center; gap: 16px; min-height: 62px; border-bottom: 1px solid #212125; cursor: pointer; } .old strong { font-weight: 400; display: block; line-height: 1.4; } .old small { display: block; line-height: 1.5; }
+.old input { appearance: none; -webkit-appearance: none; flex: none; width: 22px; height: 22px; margin: 0; border: 1px solid #5c5c66; border-radius: 0; display: grid; place-content: center; } .old input::before { content: ''; width: 12px; height: 12px; } .old input:checked::before { background: #f4f4f5; } .old input:focus-visible { outline: 2px solid #f97316; outline-offset: 2px; }
+#next { display: flex; align-items: center; gap: 12px; width: 100%; padding: 0 4px; text-transform: none; letter-spacing: 0; font-size: 13px; color: #ffb488; text-align: left; } #next span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #next i { font-style: normal; font-size: 12px; color: #a0a0aa; }
+#next::after { content: ''; flex: none; width: 7px; height: 7px; border: solid #ffb488; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); margin-right: 4px; }
+#kept { display: flex; align-items: center; gap: 12px; padding: 0 4px 10px; } #kept p { flex: 1; min-width: 0; line-height: 1.5; font-size: 13px; color: #d6d6dc; } #kept b { display: block; font: 12px/1.5 'Space Mono', monospace; text-transform: none; color: #80808a; } #kept span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
+#unkeep { flex: none; padding: 0 2px; text-transform: none; letter-spacing: 0; color: #b0b0b8; }
+#write.own { margin: 10px 0 0; } #write.own .pick { display: none; }
