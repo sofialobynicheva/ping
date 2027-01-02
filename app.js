@@ -115,16 +115,22 @@ function team(crew) {
   $('working').textContent = `${n} working`;
   $('asof').textContent = live ? (list.length ? '' : away.length ? 'All your agents are hidden.' : 'No agents are running.') : mac ? `Can't reach your Mac. Is Tailscale on? Last seen ${ago(crew.at) === 'now' ? 'just now' : ago(crew.at) + ' ago'}.` : crew ? `As of ${ago(crew.at) === 'now' ? 'just now' : ago(crew.at) + ' ago'}. Updates with each ping.` : 'Your agents show up here after the first ping.';
   $('asof').hidden = !$('asof').textContent; $('new').hidden = !mac;
-  // Whoever needs you first and wide, then the ones at work, then a tile that opens the idle ones.
-  const need = list.filter((a) => a.status === 'wait'), on = list.filter((a) => a.status === 'busy' || a.status === 'shell').sort((a, b) => a.project.localeCompare(b.project)), idle = list.filter((a) => a.status === 'idle');
-  const few = idle.length < 4 || !(need.length + on.length), grid = (...kids) => { const g = document.createElement('div'); g.className = 'grid'; g.append(...kids); return g; };
-  const more = Object.assign(document.createElement('button'), { type: 'button', className: 't more', innerHTML: `<b>${idleOpen ? 'Less' : '+' + idle.length}</b><span>idle</span>` });
-  more.setAttribute('aria-expanded', idleOpen); more.onclick = () => { idleOpen = !idleOpen; render(); };
-  idle.forEach((a) => by.set(a.project, [...(by.get(a.project) || []), a]));
-  $('crew').replaceChildren(...(need.length + on.length ? [grid(...need.map(tile), ...on.map(tile), ...(idle.length && !few ? [more] : []))] : []),
-    ...(few || idleOpen ? [...by].flatMap(([p, as]) => [Object.assign(document.createElement('h3'), { textContent: p }), grid(...as.map(tile))]) : []), ...(away.length ? hiddenRows(away) : []));
+  // One section per project: whoever needs you, then the ones at work. Its idle ones open from the heading.
+  list.forEach((a) => by.set(a.project, [...(by.get(a.project) || []), a]));
+  const rank = (as) => (as.some((a) => a.status === 'wait') ? 0 : as.some((a) => a.status !== 'idle') ? 1 : 2), quiet = list.every((a) => a.status === 'idle');
+  const order = [...by].sort(([p, as], [q, bs]) => rank(as) - rank(bs) || p.localeCompare(q));
+  $('crew').replaceChildren(...order.map(([p, as]) => {
+    const s = document.createElement('section'), h = document.createElement('h3'), g = document.createElement('div'), idle = as.filter((a) => a.status === 'idle').length, open = idleOpen.has(p) ? idleOpen.get(p) : quiet;
+    h.textContent = p; g.className = 'grid'; g.append(...as.filter((a) => open || a.status !== 'idle').map(tile)); s.append(h, g);
+    if (idle) {
+      const b = Object.assign(document.createElement('button'), { type: 'button', innerHTML: `<span></span><i>${idle} idle</i>` });
+      b.firstChild.textContent = p; b.setAttribute('aria-expanded', open); b.onclick = () => { idleOpen.set(p, !open); render(); };
+      h.replaceChildren(b);
+    }
+    return s;
+  }), ...(away.length ? hiddenRows(away) : []));
 }
-let idleOpen = false;
+const idleOpen = new Map();
 const STATE = { busy: 'Working', wait: 'Needs you', shell: 'Background', idle: 'Idle' };
 function tile(a, i) {
   const e = Object.assign(document.createElement('button'), { type: 'button', className: 't ' + a.status, disabled: !mac, title: a.name });
@@ -243,7 +249,7 @@ function openAgent(a, said) {
   $('menu').hidden = true; $('write').hidden = false;
   target = { id: a.id, name: a.name, retry: null, menu: '', items: [], more: false, first: true };
   face(target, a.status || 'idle', a.agent || 'claude');
-  $('rname').textContent = a.project ? Crew.short(a) : a.name; $('rstate').textContent = 'Loading...'; $('rnote').textContent = ''; $('log').replaceChildren(...(said ? [line({ w: 'claude', t: said })] : []));
+  $('rname').textContent = a.project ? Crew.short(a, true) : a.name; $('rstate').textContent = 'Loading...'; $('rnote').textContent = ''; $('log').replaceChildren(...(said ? [line({ w: 'claude', t: said })] : []));
   go('reply'); grow(); fit(); readLog();
 }
 function line(m) {

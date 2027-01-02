@@ -58,10 +58,11 @@ const Crew = (() => {
     return `<svg class="bot" viewBox="0 0 22 14" shape-rendering="crispEdges" aria-hidden="true"><g>${paths(BODY[who], 2, 3, { '#': skin })}${what === 'suit' ? paths(SUIT[who], 2, 3, color) : ''}</g><g class="prop">${(PROP[what] || []).map(([x, y, rows]) => paths(rows, x, y, color)).join('')}</g></svg>`;
   }
   // A name that fits a tile: without the project it's already in, or the handoff number.
-  function short(a) {
+  function short(a, alone) {
     const project = words(a.project), name = words(a.name), cap = (s) => (/^iphone/i.test(s) ? s : s && s[0].toUpperCase() + s.slice(1));
-    if (/\bco ?ceo\b/i.test(name)) return cap(project) + ' Co-CEO';
-    if (/\bceo\b/i.test(name)) return cap(project) + ' CEO' + ((name.match(/\bceo (\d+)$/i) || [])[1] ? '\u00a0' + name.match(/\bceo (\d+)$/i)[1] : '');
+    const boss = alone ? cap(project) + ' ' : ''; // on its own, a CEO needs its project's name
+    if (/\bco ?ceo\b/i.test(name)) return boss + 'Co-CEO';
+    if (/\bceo\b/i.test(name)) return boss + 'CEO' + ((name.match(/\bceo (\d+)$/i) || [])[1] ? '\u00a0' + name.match(/\bceo (\d+)$/i)[1] : '');
     const number = (name.match(/\bhandoff (\d+)\b/i) || [])[1];
     let s = name.replace(/\bhandoff \d+\b/gi, '').split(',')[0].replace(/\b(worktree|resume in|continuation)\b/gi, '').replace(/(\S)\s+resume\s*$/i, '$1');
     s = words(s); if (s.toLowerCase().startsWith(project.toLowerCase() + ' ')) s = s.slice(project.length + 1);
