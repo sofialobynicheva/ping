@@ -115,11 +115,23 @@ function team(crew) {
   $('working').textContent = `${n} working`;
   $('asof').textContent = live ? (list.length ? '' : away.length ? 'All your agents are hidden.' : 'No agents are running.') : mac ? `Can't reach your Mac. Is Tailscale on? Last seen ${ago(crew.at) === 'now' ? 'just now' : ago(crew.at) + ' ago'}.` : crew ? `As of ${ago(crew.at) === 'now' ? 'just now' : ago(crew.at) + ' ago'}. Updates with each ping.` : 'Your agents show up here after the first ping.';
   $('asof').hidden = !$('asof').textContent; $('new').hidden = !mac;
-  list.forEach((a) => { const k = a.agent + ' ' + a.project; by.set(k, [...(by.get(k) || []), a]); });
-  $('crew').replaceChildren(...[...by].flatMap(([, as]) => {
-    const h = document.createElement('h3'); h.innerHTML = pix(as[0].agent) + '<span></span>'; h.lastChild.textContent = as[0].project;
-    return [h, ...as.map(agentRow)];
-  }), ...(away.length ? hiddenRows(away) : []));
+  // Whoever needs you first and wide, then the ones at work, then a tile that opens the idle ones.
+  const need = list.filter((a) => a.status === 'wait'), on = list.filter((a) => a.status === 'busy' || a.status === 'shell').sort((a, b) => a.project.localeCompare(b.project)), idle = list.filter((a) => a.status === 'idle');
+  const few = idle.length < 4 || !(need.length + on.length), grid = (...kids) => { const g = document.createElement('div'); g.className = 'grid'; g.append(...kids); return g; };
+  const more = Object.assign(document.createElement('button'), { type: 'button', className: 't more', innerHTML: `<b>${idleOpen ? 'Less' : '+' + idle.length}</b><span>idle</span>` });
+  more.setAttribute('aria-expanded', idleOpen); more.onclick = () => { idleOpen = !idleOpen; render(); };
+  idle.forEach((a) => by.set(a.project, [...(by.get(a.project) || []), a]));
+  $('crew').replaceChildren(...(need.length + on.length ? [grid(...need.map(tile), ...on.map(tile), ...(idle.length && !few ? [more] : []))] : []),
+    ...(few || idleOpen ? [...by].flatMap(([p, as]) => [Object.assign(document.createElement('h3'), { textContent: p }), grid(...as.map(tile))]) : []), ...(away.length ? hiddenRows(away) : []));
+}
+let idleOpen = false;
+const STATE = { busy: 'Working', wait: 'Needs you', shell: 'Background', idle: 'Idle' };
+function tile(a, i) {
+  const e = Object.assign(document.createElement('button'), { type: 'button', className: 't ' + a.status, disabled: !mac, title: a.name });
+  e.innerHTML = Crew.draw(a) + '<span><strong></strong><i></i></span>'; e.style.setProperty('--i', i % 5);
+  e.querySelector('strong').textContent = Crew.short(a); e.querySelector('i').textContent = a.status === 'wait' ? a.doing || STATE.wait : STATE[a.status];
+  e.onclick = () => openAgent(a);
+  return e;
 }
 function agentRow(a) {
   const e = document.createElement('div'); e.className = 'a ' + a.status; e.innerHTML = '<strong><span></span><i></i></strong><p></p>';
@@ -176,7 +188,8 @@ const sized = new ResizeObserver(() => {
 });
 sized.observe($('box')); sized.observe($('log'));
 if (vv) { addEventListener('resize', fit); ['focus', 'blur'].forEach((k) => $('rtext').addEventListener(k, fit)); vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit(); }
-tabs.forEach((b) => b.addEventListener('click', () => go(setup && !$(b.dataset.to).hidden ? 'now' : b.dataset.to)));
+tabs.forEach((b) => b.addEventListener('click', () => go(!$(b.dataset.to).hidden ? (setup ? 'now' : 'agents') : b.dataset.to)));
+$('out').addEventListener('click', () => go('agents'));
 $('brand').addEventListener('click', () => go(setup ? 'now' : 'agents'));
 go('agents');
 // ---- talking to the Mac, over Tailscale
@@ -222,13 +235,15 @@ async function refresh() {
   if (!busy) await render();
 }
 // One agent: its whole conversation, updating live, with a reply box.
-const SAY = { wait: 'Needs you.', busy: 'Working. You can reply when it stops.', shell: 'Background task running. You can reply.', idle: 'Waiting for you. You can reply.', ended: 'This session has ended.' };
+const SAY = { wait: 'Needs you', busy: 'Working', shell: 'Background task running', idle: 'Idle', ended: 'Ended' };
+const face = (t, status, agent) => { const key = status + agent + t.name; if (t.face !== key) { t.face = key; $('rbot').innerHTML = Crew.draw({ name: t.name, agent, status }); $('rbot').className = $('rstate').className = status; } };
 function openAgent(a, said) {
   if (!target || target.id !== a.id) { $('rtext').value = ''; shots.r = []; drawShots('r'); }
   $('sure').hidden = true; $('tools').hidden = true;
   $('menu').hidden = true; $('write').hidden = false;
   target = { id: a.id, name: a.name, retry: null, menu: '', items: [], more: false, first: true };
-  $('rname').textContent = a.name; $('rstate').textContent = 'Loading...'; $('rnote').textContent = ''; $('log').replaceChildren(...(said ? [line({ w: 'claude', t: said })] : []));
+  face(target, a.status || 'idle', a.agent || 'claude');
+  $('rname').textContent = a.project ? Crew.short(a) : a.name; $('rstate').textContent = 'Loading...'; $('rnote').textContent = ''; $('log').replaceChildren(...(said ? [line({ w: 'claude', t: said })] : []));
   go('reply'); grow(); fit(); readLog();
 }
 function line(m) {
@@ -245,7 +260,7 @@ function line(m) {
 // A permission prompt or question, answered with buttons instead of text.
 function drawMenu(t, d) {
   const m = d.menu, key = m ? m.key : '';
-  $('menu').hidden = !m; $('write').hidden = d.s === 'wait' || !$('sure').hidden; $('rshots').hidden = $('write').hidden;
+  $('menu').hidden = !m; $('write').hidden = !d.r || d.s === 'wait' || !$('sure').hidden; $('rshots').hidden = $('write').hidden;
   if (t.menu === key) return;
   t.menu = key;
   if (!m) return;
@@ -305,11 +320,11 @@ async function readLog() {
     const d = await ask(`/log?v=${shape()}&id=${t.id}&n=80`, null, 12000);
     if (t !== target) return;
     if (!Array.isArray(d.log)) { $('rstate').textContent = d.error || 'That did not work.'; return; }
-    drawMenu(t, d); if (d.n) $('rname').textContent = d.n;
+    drawMenu(t, d); face(t, d.s === 'ended' ? 'idle' : d.s, d.g);
     const can = d.r && (d.s === 'idle' || d.s === 'shell');
-    t.status = d.s; $('tools').hidden = false; $('halt').hidden = d.s !== 'busy' || !d.r; $('end').hidden = !d.r; $('hide').hidden = d.s === 'wait' || d.s === 'ended'; $('hide').textContent = isHidden(t.id) ? 'Show' : 'Hide';
+    t.status = d.s; $('tools').hidden = false; $('halt').hidden = d.s !== 'busy' || !d.r; $('end').hidden = !d.r; $('hide').hidden = d.s === 'wait' || d.s === 'ended'; $('hide').lastChild.textContent = isHidden(t.id) ? 'Show' : 'Hide';
     $('rstate').textContent = d.s === 'ended' ? SAY.ended : d.r ? (d.s === 'wait' && !d.menu ? "Needs you, but I can't show all of this prompt here. Answer it on your Mac." : SAY[d.s] || SAY.idle) : 'Read only: this one is not running in tmux.';
-    $('box').hidden = !d.r; $('send').disabled = t.sending || !can; ready();
+    $('rtext').placeholder = d.s === 'busy' ? 'Reply when it stops' : 'Message'; $('send').disabled = t.sending || !can; ready();
     // Keep what was loaded before this page, unless so much happened in between that there's a gap.
     const from = d.log.length ? d.log[0].i : 0, joined = t.items.some((m) => m.i >= from), kept = joined ? t.items.filter((m) => m.i < from) : [];
     if (!kept.length) t.more = d.more;
@@ -372,7 +387,7 @@ $('hide').addEventListener('click', async () => {
   const t = target, on = !isHidden(t.id);
   await Store.setHidden(t.id, on); await render();
   if (t !== target) return;
-  if (on) { target = null; go('agents'); } else { $('hide').textContent = 'Hide'; $('rnote').textContent = 'Back in your list.'; }
+  if (on) { target = null; go('agents'); } else { $('hide').lastChild.textContent = 'Hide'; $('rnote').textContent = 'Back in your list.'; }
 });
 const sure = (on) => { $('sure').hidden = !on; $('write').hidden = on || (target && target.status === 'wait'); };
 $('end').addEventListener('click', () => {

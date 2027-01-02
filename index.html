@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<nav><button id="brand" type="button" aria-label="Swarm, all agents"><span class="sq"></span><b>SWARM</b></button><button class="tab" data-to="agents" type="button">Agents</button><button class="tab" data-to="history" type="button">History</button></nav>
+<nav><button id="brand" type="button" aria-label="Swarm, all agents"><span class="sq"></span><b>SWARM</b></button><button class="tab icon" data-to="history" type="button" aria-label="History"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l4 2M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/></svg></button><button id="new" class="icon" type="button" aria-label="New agent" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button></nav>
 
 <main id="now">
   <canvas id="cv" role="img" aria-label="Claude and Antigravity holding hands"></canvas>
@@ -30,13 +30,13 @@
 </main>
 
 <main id="agents" hidden>
-  <div class="top"><h2 id="working"></h2><button id="new" class="btn" type="button" hidden>New</button></div>
+  <h2 id="working" class="said"></h2>
   <p id="asof"></p>
   <div id="crew"></div>
 </main>
 
 <main id="reply" hidden>
-  <header><h2 id="rname"></h2><p id="rstate" role="status"></p><div id="tools"><button id="halt" type="button">Stop</button><button id="diffs" type="button">Changes</button><button id="hide" type="button">Hide</button><button id="end" type="button">Close</button></div></header>
+  <header><button id="out" class="icon" type="button" aria-label="Back to agents"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></button><span id="rbot"></span><div><h2 id="rname"></h2><p id="rstate" role="status"></p></div></header>
   <div id="log"></div>
   <form id="box">
     <p id="rnote" role="status"></p>
@@ -44,6 +44,7 @@
     <section id="sure" hidden><p></p><div class="two"><button id="yes" class="btn" type="button">Close it</button><button id="no" class="btn" type="button">Keep it</button></div></section>
     <div class="shots" id="rshots"></div>
     <div id="write"><label class="pick" aria-label="Add photos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><input id="rpick" type="file" accept="image/*" multiple></label><div id="pill"><textarea id="rtext" rows="1" maxlength="2000" placeholder="Message" aria-label="Your message"></textarea><button id="send" type="submit" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div></div>
+    <div id="tools"><button id="halt" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg>Stop</button><button id="diffs" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10M7 9h10M7 19h10"/></svg>Changes</button><button id="hide" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c5-7 13-7 18 0-5 7-13 7-18 0zM4 20L20 4"/></svg><span>Hide</span></button><button id="end" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>Close</button></div>
   </form>
 </main>
 
@@ -79,6 +80,7 @@
 <script src="config.js"></script>
 <script src="store.js"></script>
 <script src="md.js"></script>
+<script src="crew.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

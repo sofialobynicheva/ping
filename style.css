@@ -193,3 +193,30 @@ html[style*='--tall'] body.chat { top: var(--top, 0px); bottom: auto; height: va
 #away { padding: 0; display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 30px; color: #85858f; text-transform: none; letter-spacing: .04em; }
 #away::after { content: ''; width: 6px; height: 6px; border: solid #85858f; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); } #away[aria-expanded=true]::after { transform: rotate(-135deg); }
 .a button.show { flex: none; align-self: center; position: relative; font-size: 12px; color: #fb923c; padding: 0 2px; } .a .show::after { content: ''; position: absolute; inset: -12px -10px; }
+
+/* The grid: a tile for each agent. Orange only lights up for one that needs a reply. */
+body { background: #080809; }
+.said { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.icon { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; color: #b0b0b8; flex: none; } #new { color: #f4f4f5; margin: 0 -11px 0 -10px; } .tab.icon[aria-pressed=true] { color: #fb923c; }
+.icon svg, #tools svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; pointer-events: none; }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 0; margin-top: 10px; }
+#crew h3 { margin: 26px 0 -4px; }
+.t { min-height: 124px; padding: 12px 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-transform: none; letter-spacing: 0; line-height: 1.35; min-width: 0; }
+.t:disabled { cursor: default; } .t:active { background: #131316; }
+.t > span { max-width: 100%; } .t strong { font-weight: 400; font-size: 12.5px; color: #f4f4f5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.t i { display: block; font-style: normal; font-size: 12px; margin-top: 3px; color: #a0a0aa; } .t.busy i, #rstate.busy { color: #fb923c; }
+.t.idle strong { color: #8d8d97; } .t.idle i { display: none; }
+.bot { display: block; width: 66px; height: 42px; flex: none; }
+.t.wait { grid-column: 1 / -1; min-height: 138px; flex-direction: row; justify-content: flex-start; gap: 20px; padding: 16px 20px; text-align: left; margin: 0 -20px; background: radial-gradient(60% 50% at 24% 50%, rgba(244,80,28,.52), rgba(244,80,28,.2) 50%, transparent); }
+.t.wait .bot { width: 110px; height: 70px; } .t.wait > span { min-width: 0; flex: 1; } .t.wait strong { font: 400 17px/1.35 'Michroma', sans-serif; text-transform: uppercase; } .t.wait i { font-size: 13.5px; color: #ffb488; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.t.more { color: #9a9aa4; gap: 2px; font-size: 12.5px; } .t.more b { font-size: 17px; }
+.a.busy, .a.shell { --h: 0; } .a.busy::after, .a.shell::after { background: linear-gradient(90deg, #26262b 60%, transparent); }
+/* At work: the prop moves and the body bobs, one square at a time. */
+.busy .bot g { animation: bob 1.1s steps(1) infinite; animation-delay: calc(var(--i, 0) * -.23s); } .busy .bot .prop { animation-name: use; animation-duration: .55s; }
+@keyframes bob { 50% { transform: translateY(.5px); } } @keyframes use { 50% { transform: translateY(-1px); } }
+@media (prefers-reduced-motion: reduce) { .busy .bot g { animation: none !important; } }
+/* Chat: who it is at the top, what you can do along the bottom. */
+#reply header { display: flex; align-items: center; gap: 12px; padding: 4px 0 8px !important; } #reply header > div { min-width: 0; } #out { margin: 0 -8px 0 -14px; }
+#reply h2, body.keys #reply h2 { padding: 0; font-size: 15px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } #rstate.wait { color: #ffb488; }
+#tools { gap: 0; padding: 0; margin: 12px -20px 0 -21px; border-top: 1px solid #26262b; } #box { padding-bottom: max(4px, calc(env(safe-area-inset-bottom) - 14px)); } body.keys #tools { display: none; }
+#tools button, #tools #halt { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 58px; padding: 0; border-radius: 0; background: none; color: #b0b0b8; font-size: 11.5px; letter-spacing: 0; } #tools button { border-left: 1px solid #26262b; } #tools button::after { display: none; } #tools svg { width: 19px; height: 19px; }
