@@ -230,7 +230,7 @@ $('go').addEventListener('click', async () => {
 const tabs = [...document.querySelectorAll('.tab')];
 // Having looked through History counts as having seen what's in it, which clears the number on the icon.
 const looked = () => { if (!$('history').hidden) Store.seeAll().then(() => { Store.badge(); render(); }); };
-const go = (to) => { if (to !== 'history') looked(); ['now', 'agents', 'reply', 'diff', 'fresh', 'tidy', 'history'].forEach((id) => { $(id).hidden = id !== to; }); tabs.forEach((b) => b.setAttribute('aria-pressed', b.dataset.to === to)); $('note').textContent = ''; document.body.classList.toggle('chat', to === 'reply'); if (to !== 'reply') $('rtext').blur(); scrollTo(0, 0); wake(); };
+const go = (to) => { if (to !== 'history') looked(); ['now', 'agents', 'reply', 'diff', 'fresh', 'tidy', 'left', 'history'].forEach((id) => { $(id).hidden = id !== to; }); tabs.forEach((b) => b.setAttribute('aria-pressed', b.dataset.to === to)); $('note').textContent = ''; document.body.classList.toggle('chat', to === 'reply'); if (to !== 'reply') $('rtext').blur(); scrollTo(0, 0); wake(); };
 // Follow the visible area as the keyboard opens and closes.
 const vv = window.visualViewport;
 function fit() {
@@ -623,7 +623,7 @@ setInterval(() => { if (!document.hidden && !busy && paired) render(); }, 60000)
 if ('serviceWorker' in navigator) {
   // Switch to a new version as soon as it's ready, unless a reply is being written.
   const had = navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !$('rtext').value && !$('task').value && !shots.r.length && !shots.f.length) location.reload(); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !$('rtext').value && !$('task').value && !$('lidea').value && !shots.r.length && !shots.f.length) location.reload(); });
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {});
   navigator.serviceWorker.addEventListener('message', () => render().then(() => openTapped()).then(refresh));
 }

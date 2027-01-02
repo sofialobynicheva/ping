@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<nav><button id="brand" type="button" aria-label="Swarm, all agents"><span class="sq"></span><b>SWARM</b></button><button id="find" class="icon" type="button" aria-label="Search agents" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L21 21"/></svg></button><button class="tab icon" data-to="history" type="button" aria-label="History"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l4 2M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/></svg></button><button id="new" class="icon" type="button" aria-label="New agent" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button></nav>
+<nav><button id="brand" type="button" aria-label="Swarm, all agents"><span class="sq"></span><b>SWARM</b></button><button id="find" class="icon" type="button" aria-label="Search agents" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L21 21"/></svg></button><button class="tab icon" data-to="left" type="button" aria-label="Leftovers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5l1.5 1.5L8 5M11 7h9M4 12.5L5.5 14 8 11M11 13h9M11 19h9M4.5 19h2.5"/></svg></button><button class="tab icon" data-to="history" type="button" aria-label="History"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l4 2M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/></svg></button><button id="new" class="icon" type="button" aria-label="New agent" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button></nav>
 
 <main id="now">
   <canvas id="cv" role="img" aria-label="Claude and Antigravity holding hands"></canvas>
@@ -82,6 +82,16 @@
   <p id="tnote" role="status"></p>
 </main>
 
+<main id="left" hidden>
+  <h2 id="lhow">Leftovers</h2>
+  <p id="lwhen" role="status"></p>
+  <div id="lbar" role="img" hidden><b></b><u></u></div>
+  <div id="lkey" hidden><span></span><span></span></div>
+  <form id="ladd"><input id="lidea" maxlength="1500" placeholder="Fix or find out..." aria-label="Add a job" autocomplete="off"><button class="lb hot" type="submit">Add</button><select id="lplace" aria-label="Project" hidden></select></form>
+  <p id="lnote" role="status"></p>
+  <div id="ljobs"></div>
+</main>
+
 <main id="history" hidden>
   <h2>History</h2>
   <div id="list"></div>
@@ -93,5 +103,6 @@
 <script src="md.js"></script>
 <script src="crew.js"></script>
 <script src="app.js"></script>
+<script src="left.js"></script>
 </body>
 </html>
